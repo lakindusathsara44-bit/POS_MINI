@@ -1,4 +1,4 @@
-import { db, type Business, type Product, type Sale, type SaleItem, type StockMovement, type OutboxOperation, type Supplier, type Purchase, type PurchaseItem } from './database'
+import { db, type Business, type Product, type Sale, type SaleItem, type StockMovement, type OutboxOperation, type Supplier, type Purchase, type PurchaseItem, type CashShift, type CashMovement } from './database'
 
 const now = () => new Date().toISOString()
 const id = () => crypto.randomUUID()
@@ -294,4 +294,67 @@ export async function adjustStock(business: Business, productId: string, quantit
     await db.stockMovements.add(movement)
     await db.outbox.add({ id: id(), tenantId: business.id, operationType: 'stock.adjusted', idempotencyKey, payload: movement, status: 'pending', createdAt, attempts: 0 })
   })
+}
+
+export async function getOpenCashShift(tenantId: string) {
+  return db.cashShifts.where('[tenantId+status]').equals([tenantId, 'open']).first()
+}
+export async function listCashShifts(tenantId: string) {
+  return db.cashShifts.where('tenantId').equals(tenantId).reverse().sortBy('openedAt')
+}
+export async function listCashMovements(tenantId: string) {
+  return db.cashMovements.where('tenantId').equals(tenantId).reverse().sortBy('createdAt')
+}
+export async function openCashShift(business: Business, cashierName: string, openingCashMinor: number) {
+  const name = cashierName.trim()
+  if (!name) throw new Error('Enter the cashier name.')
+  if (!Number.isSafeInteger(openingCashMinor) || openingCashMinor < 0) throw new Error('Opening cash must be a valid non-negative amount.')
+  const shift: CashShift = { id: id(), tenantId: business.id, cashierName: name, openingCashMinor, openedAt: now(), status: 'open' }
+  await db.transaction('rw', db.cashShifts, async () => {
+    const open = await db.cashShifts.where('[tenantId+status]').equals([business.id, 'open']).first()
+    if (open) throw new Error('A cash shift is already open. Close it before opening another.')
+    await db.cashShifts.add(shift)
+  })
+  return shift
+}
+export async function recordCashMovement(business: Business, direction: 'in' | 'out', amountMinor: number, reason: string, idempotencyKey: string) {
+  const cleanReason = reason.trim()
+  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) throw new Error('Enter an amount greater than zero.')
+  if (!cleanReason) throw new Error('A reason is required.')
+  if (!idempotencyKey) throw new Error('Transaction reference is missing.')
+  let saved: CashMovement | undefined
+  await db.transaction('rw', [db.cashShifts, db.cashMovements], async () => {
+    const duplicate = await db.cashMovements.where('[tenantId+idempotencyKey]').equals([business.id, idempotencyKey]).first()
+    if (duplicate) throw new Error('This cash movement has already been recorded.')
+    const shift = await getOpenCashShift(business.id)
+    if (!shift) throw new Error('Open a cashier shift first.')
+    if (direction === 'out') {
+      const expected = await calculateExpectedCash(shift)
+      if (expected < amountMinor) throw new Error('Cash out exceeds the expected drawer balance.')
+    }
+    saved = { id: id(), tenantId: business.id, shiftId: shift.id, direction, amountMinor, reason: cleanReason, createdAt: now(), idempotencyKey }
+    await db.cashMovements.add(saved)
+  })
+  return saved!
+}
+export async function calculateExpectedCash(shift: CashShift) {
+  const [sales, movements] = await Promise.all([
+    db.sales.where('tenantId').equals(shift.tenantId).toArray(),
+    db.cashMovements.where('shiftId').equals(shift.id).toArray(),
+  ])
+  const cashSales = sales.filter(s => s.createdAt >= shift.openedAt && (!shift.closedAt || s.createdAt <= shift.closedAt) && s.paymentMethod === 'cash' && s.paymentStatus === 'paid').reduce((sum, s) => sum + s.totalMinor, 0)
+  return shift.openingCashMinor + cashSales + movements.filter(m => m.direction === 'in').reduce((sum,m) => sum + m.amountMinor,0) - movements.filter(m => m.direction === 'out').reduce((sum,m) => sum + m.amountMinor,0)
+}
+export async function closeCashShift(tenantId: string, countedCashMinor: number) {
+  if (!Number.isSafeInteger(countedCashMinor) || countedCashMinor < 0) throw new Error('Enter a valid counted cash amount.')
+  let closed: CashShift | undefined
+  await db.transaction('rw', db.cashShifts, db.cashMovements, db.sales, async () => {
+    const shift = await getOpenCashShift(tenantId)
+    if (!shift) throw new Error('There is no open cashier shift.')
+    const closedAt = now()
+    const expectedCashMinor = await calculateExpectedCash({ ...shift, closedAt })
+    closed = { ...shift, closedAt, countedCashMinor, expectedCashMinor, varianceMinor: countedCashMinor - expectedCashMinor, status: 'closed' }
+    await db.cashShifts.put(closed)
+  })
+  return closed!
 }

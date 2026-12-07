@@ -6,18 +6,18 @@ import BusinessSetup from './features/business/BusinessSetup'
 import ProductManager from './features/products/ProductManager'
 import SalesCenter from './features/sales/SalesCenter'
 import BusinessReports from './features/reports/BusinessReports'
-import InventoryCenter from './features/inventory/InventoryCenter'
+import InventoryCenter from './features/inventory/InventoryCenter'\nimport CashManagement from './features/cash/CashManagement'
 
-type Page = 'overview' | 'sales' | 'products' | 'inventory' | 'reports' | 'customers' | 'settings'
+type Page = 'overview' | 'sales' | 'products' | 'inventory' | 'reports' | 'customers' | 'cash' | 'settings'
 type Language = 'si' | 'en' | 'ta'
 const words = {
-  si: { overview: 'දළ විශ්ලේෂණය', sales: 'විකුණුම්', products: 'නිෂ්පාදන', inventory: 'තොග කළමනාකරණය', reports: 'වාර්තා', customers: 'පාරිභෝගිකයින්', settings: 'ව්‍යාපාර සැකසුම්', workspace: 'ව්‍යාපාරය', welcome: 'ඔබේ ව්‍යාපාරය පාලනය කරන්න', subtitle: 'ඔබේ POS වැඩකටයුතු මෙතැනින් ආරම්භ කරන්න.', newSale: 'නව විකුණුමක්', addProduct: 'නිෂ්පාදනයක් එක් කරන්න', totalSales: 'මුළු විකුණුම්', transactions: 'ගනුදෙනු', productsCount: 'නිෂ්පාදන', lowStock: 'අඩු තොග', quickActions: 'ඉක්මන් ක්‍රියා', recent: 'මෑත ක්‍රියාකාරකම්', empty: 'තවම ක්‍රියාකාරකම් නැත', hint: 'පළමු නිෂ්පාදනය එක් කිරීමෙන් ආරම්භ කරන්න.', online: 'සම්බන්ධයි', offline: 'අන්තර්ජාල සම්බන්ධතාව නැත', search: 'සොයන්න...', today: 'අද' },
-  en: { overview: 'Overview', sales: 'Sales', products: 'Products', inventory: 'Inventory', reports: 'Reports', customers: 'Customers', settings: 'Business settings', workspace: 'Workspace', welcome: 'Run your business', subtitle: 'Your point of sale workspace, ready when you are.', newSale: 'New sale', addProduct: 'Add product', totalSales: 'Total sales', transactions: 'Transactions', productsCount: 'Products', lowStock: 'Low stock', quickActions: 'Quick actions', recent: 'Recent activity', empty: 'Nothing here yet', hint: 'Add your first product to get started.', online: 'Online', offline: 'You are offline', search: 'Search...', today: 'Today' },
-  ta: { overview: 'கண்ணோட்டம்', sales: 'விற்பனை', products: 'பொருட்கள்', inventory: 'சரக்கு', reports: 'அறிக்கைகள்', customers: 'வாடிக்கையாளர்கள்', settings: 'வணிக அமைப்புகள்', workspace: 'பணியிடம்', welcome: 'உங்கள் வணிகத்தை நிர்வகிக்கவும்', subtitle: 'உங்கள் விற்பனைப் பணிகளை இங்கிருந்து தொடங்குங்கள்.', newSale: 'புதிய விற்பனை', addProduct: 'பொருளைச் சேர்க்கவும்', totalSales: 'மொத்த விற்பனை', transactions: 'பரிவர்த்தனைகள்', productsCount: 'பொருட்கள்', lowStock: 'குறைந்த இருப்பு', quickActions: 'விரைவு செயல்கள்', recent: 'சமீபத்திய செயல்பாடு', empty: 'இன்னும் செயல்பாடுகள் இல்லை', hint: 'தொடங்க முதல் பொருளைச் சேர்க்கவும்.', online: 'இணையத்தில்', offline: 'இணைய இணைப்பு இல்லை', search: 'தேடுங்கள்...', today: 'இன்று' },
+  si: { overview: 'දළ විශ්ලේෂණය', sales: 'විකුණුම්', products: 'නිෂ්පාදන', inventory: 'තොග කළමනාකරණය', reports: 'වාර්තා', customers: 'පාරිභෝගිකයින්', cash: 'මුදල් මාරුව', settings: 'ව්‍යාපාර සැකසුම්', workspace: 'ව්‍යාපාරය', welcome: 'ඔබේ ව්‍යාපාරය පාලනය කරන්න', subtitle: 'ඔබේ POS වැඩකටයුතු මෙතැනින් ආරම්භ කරන්න.', newSale: 'නව විකුණුමක්', addProduct: 'නිෂ්පාදනයක් එක් කරන්න', totalSales: 'මුළු විකුණුම්', transactions: 'ගනුදෙනු', productsCount: 'නිෂ්පාදන', lowStock: 'අඩු තොග', quickActions: 'ඉක්මන් ක්‍රියා', recent: 'මෑත ක්‍රියාකාරකම්', empty: 'තවම ක්‍රියාකාරකම් නැත', hint: 'පළමු නිෂ්පාදනය එක් කිරීමෙන් ආරම්භ කරන්න.', online: 'සම්බන්ධයි', offline: 'අන්තර්ජාල සම්බන්ධතාව නැත', search: 'සොයන්න...', today: 'අද' },
+  en: { overview: 'Overview', sales: 'Sales', products: 'Products', inventory: 'Inventory', reports: 'Reports', customers: 'Customers', cash: 'Cashier shifts', settings: 'Business settings', workspace: 'Workspace', welcome: 'Run your business', subtitle: 'Your point of sale workspace, ready when you are.', newSale: 'New sale', addProduct: 'Add product', totalSales: 'Total sales', transactions: 'Transactions', productsCount: 'Products', lowStock: 'Low stock', quickActions: 'Quick actions', recent: 'Recent activity', empty: 'Nothing here yet', hint: 'Add your first product to get started.', online: 'Online', offline: 'You are offline', search: 'Search...', today: 'Today' },
+  ta: { overview: 'கண்ணோட்டம்', sales: 'விற்பனை', products: 'பொருட்கள்', inventory: 'சரக்கு', reports: 'அறிக்கைகள்', customers: 'வாடிக்கையாளர்கள்', cash: 'பணப் பணிமுறை', settings: 'வணிக அமைப்புகள்', workspace: 'பணியிடம்', welcome: 'உங்கள் வணிகத்தை நிர்வகிக்கவும்', subtitle: 'உங்கள் விற்பனைப் பணிகளை இங்கிருந்து தொடங்குங்கள்.', newSale: 'புதிய விற்பனை', addProduct: 'பொருளைச் சேர்க்கவும்', totalSales: 'மொத்த விற்பனை', transactions: 'பரிவர்த்தனைகள்', productsCount: 'பொருட்கள்', lowStock: 'குறைந்த இருப்பு', quickActions: 'விரைவு செயல்கள்', recent: 'சமீபத்திய செயல்பாடு', empty: 'இன்னும் செயல்பாடுகள் இல்லை', hint: 'தொடங்க முதல் பொருளைச் சேர்க்கவும்.', online: 'இணையத்தில்', offline: 'இணைய இணைப்பு இல்லை', search: 'தேடுங்கள்...', today: 'இன்று' },
 }
 const items: { id: Page; icon: typeof LayoutDashboard }[] = [
   { id: 'overview', icon: LayoutDashboard }, { id: 'sales', icon: ShoppingCart }, { id: 'products', icon: Package },
-  { id: 'inventory', icon: Boxes }, { id: 'reports', icon: BarChart3 }, { id: 'customers', icon: Users },
+  { id: 'inventory', icon: Boxes }, { id: 'cash', icon: CircleDollarSign }, { id: 'reports', icon: BarChart3 }, { id: 'customers', icon: Users },
 ]
 
 export default function App() {
@@ -77,7 +77,7 @@ export default function App() {
         {!business ? <><div className="heading"><div><small>POS MINI</small><h1>Welcome to POS Mini</h1><p>Set up your business to start adding products.</p></div></div><BusinessSetup onSaved={businessSaved}/></>
           : page === 'products' ? <ProductManager business={business} onChanged={() => void refresh()}/>
           : page === 'sales' ? <SalesCenter business={business} language={lang} onSaleComplete={() => void refresh()}/>
-          : page === 'reports' ? <BusinessReports business={business} language={lang}/>
+          : page === 'cash' ? <CashManagement business={business} language={lang}/>\n          : page === 'reports' ? <BusinessReports business={business} language={lang}/>
           : page === 'inventory' ? <InventoryCenter business={business} language={lang} onChanged={() => void refresh()}/>
           : page === 'settings' ? <><div className="heading"><div><small>WORKSPACE</small><h1>{t.settings}</h1><p>Manage your business details, currency and local preferences.</p></div></div><BusinessSetup business={business} onSaved={businessSaved}/></>
           : page === 'overview' ? <>

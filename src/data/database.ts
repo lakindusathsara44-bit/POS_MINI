@@ -107,6 +107,28 @@ export interface PurchaseItem {
   lineTotalMinor: number
 }
 
+export interface CashShift {
+  id: string
+  tenantId: string
+  cashierName: string
+  openingCashMinor: number
+  openedAt: string
+  closedAt?: string
+  countedCashMinor?: number
+  expectedCashMinor?: number
+  varianceMinor?: number
+  status: 'open' | 'closed'
+}
+export interface CashMovement {
+  id: string
+  tenantId: string
+  shiftId: string
+  direction: 'in' | 'out'
+  amountMinor: number
+  reason: string
+  createdAt: string
+  idempotencyKey: string
+}
 export interface OutboxOperation {
   id: string
   tenantId: string
@@ -132,7 +154,7 @@ class PosDatabase extends Dexie {
   suppliers!: Table<Supplier, string>
   purchases!: Table<Purchase, string>
   purchaseItems!: Table<PurchaseItem, string>
-  outbox!: Table<OutboxOperation, string>
+  cashShifts!: Table<CashShift, string>\n  cashMovements!: Table<CashMovement, string>\n  outbox!: Table<OutboxOperation, string>
   settings!: Table<LocalSetting, string>
 
   constructor() {
