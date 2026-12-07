@@ -14,7 +14,7 @@ function dateKey(value: string, timeZone: string) {
   const part = (type: string) => parts.find(p => p.type === type)?.value ?? ''
   return `${part('year')}-${part('month')}-${part('day')}`
 }
-function shiftDay(date: Date, amount: number) { const copy = new Date(date); copy.setDate(copy.getDate() + amount); return copy }
+function shiftDateKey(key: string, amount: number) { const date = new Date(key + 'T12:00:00Z'); date.setUTCDate(date.getUTCDate() + amount); return date.toISOString().slice(0, 10) }
 function dateInput(date: Date, timeZone: string) { return dateKey(date.toISOString(), timeZone) }
 export default function BusinessReports({ business, language }: { business: Business; language: Language }) {
   const t = words[language]
@@ -35,7 +35,7 @@ export default function BusinessReports({ business, language }: { business: Busi
   const range = useMemo(() => {
     if (period === 'custom') return { from: customFrom || today, to: customTo || today }
     const days = period === 'today' ? 0 : period === 'week' ? 6 : 29
-    return { from: dateInput(shiftDay(new Date(), -days), business.timeZone), to: today }
+    return { from: shiftDateKey(today, -days), to: today }
   }, [period, customFrom, customTo, today, business.timeZone])
   const reportSales = useMemo(() => sales.filter(s => {
     const key = dateKey(s.createdAt, business.timeZone)
