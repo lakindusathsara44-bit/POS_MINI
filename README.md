@@ -1,15 +1,17 @@
 # POS Mini
 
-An offline-first, multilingual point-of-sale foundation for businesses in Sri Lanka and beyond.
+An offline-first, multilingual point-of-sale application foundation for businesses in Sri Lanka and beyond.
 
-## Current phase
-Phase 1 establishes the application shell, responsive navigation, PWA configuration, local IndexedDB storage and quality checks. Sales, inventory and account workflows are being built incrementally; current module screens are not represented as completed features.
-
-## Technology
-- React + TypeScript + Vite
-- PWA support with Workbox service-worker generation
-- Dexie.js over IndexedDB for device-local data and offline workflows
-- ESLint and TypeScript checks in GitHub Actions
+## Current implementation
+- Responsive React + TypeScript + Vite application shell.
+- Sinhala, English and Tamil language selection in the workspace shell.
+- Business profile setup with country code, currency code and IANA time zone.
+- Product catalogue: create, edit, search and remove/archive products.
+- SKU and barcode duplicate checks within the active business.
+- Integer minor-unit money storage for currency-safe price and cost values.
+- Local IndexedDB storage through Dexie, with schema versioning.
+- Opening stock and stock adjustments are recorded in a stock movement ledger.
+- PWA manifest, offline asset caching, SEO metadata and GitHub Actions checks.
 
 ## Run locally
 ```bash
@@ -25,9 +27,16 @@ npm run build
 ```
 
 ## Data architecture
-IndexedDB is the local database on each browser/device. It supports offline product data, sales records and a durable sync outbox. It is not a shared SaaS database: a central PostgreSQL service and authenticated sync API will be added in a later phase. No cloud provider or credentials are configured yet.
+IndexedDB is the local database for each browser/device. It is suitable for offline-first operation and is used here for business settings, products and stock history. It is not a shared SaaS database or a backup service. Clearing browser data or losing a device can remove local records.
 
-Money is represented as integer minor units to avoid floating-point currency calculations. Tenant and branch identifiers are included in business records so later sync can enforce server-side ownership and isolation.
+A future hosted PostgreSQL database and authenticated sync API are still required for multi-device sharing and SaaS operation. Do not put payment-card secrets or privileged credentials in browser storage. Server-side authorization and tenant isolation must be implemented before multi-user SaaS launch.
 
-## SEO and security
-The application includes a descriptive title, description, crawl directives, Open Graph metadata, a web manifest and responsive layouts. Browser storage is device-local and is not a secure backup. Do not store payment-card secrets or privileged credentials in IndexedDB. Server-side authorization and tenant isolation are required before multi-user SaaS use.
+## Financial and inventory rules
+- Money is stored as integer minor units, not binary floating-point currency amounts.
+- Product SKU and barcode uniqueness is checked within the active local business.
+- Opening stock and stock edits produce append-only stock movement entries.
+- Products with sales or stock history are archived rather than physically deleted.
+- Product records include tenant identifiers; these are not a substitute for server-side tenant authorization.
+
+## SEO and interface
+The app includes a descriptive page title, meta description, Open Graph metadata, crawl directives, web manifest and responsive layouts. The interface avoids promotional notices and generated-content labels. Features not yet implemented are not presented as working workflows.
