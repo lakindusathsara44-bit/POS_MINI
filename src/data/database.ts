@@ -45,6 +45,7 @@ export interface Sale {
   cashReceivedMinor: number
   changeMinor: number
   paymentStatus: 'paid' | 'partially_paid' | 'unpaid' | 'refunded'
+  cashierShiftId?: string
   createdAt: string
   syncStatus: 'pending' | 'synced' | 'conflict'
 }

@@ -115,7 +115,7 @@ export async function completeCashSale(business: Business, lines: CheckoutLine[]
   const receiptNumber = `POS-${createdAt.slice(0, 10).replaceAll('-', '')}-${saleId.slice(0, 8).toUpperCase()}`
   let completed: CompletedSale | undefined
 
-  await db.transaction('rw', db.sales, db.saleItems, db.products, db.stockMovements, db.outbox, async () => {
+  await db.transaction('rw', [db.sales, db.saleItems, db.products, db.stockMovements, db.outbox, db.cashShifts], async () => {
     const duplicate = await db.sales.where('[tenantId+idempotencyKey]').equals([business.id, idempotencyKey]).first()
     if (duplicate) throw new Error('This sale has already been recorded.')
     const items: SaleItem[] = []
@@ -143,7 +143,7 @@ export async function completeCashSale(business: Business, lines: CheckoutLine[]
       id: saleId, tenantId: business.id, branchId: 'local-default', receiptNumber, idempotencyKey,
       businessNameSnapshot: business.name, businessAddressSnapshot: business.address, businessPhoneSnapshot: business.phone,
       currencyCode: business.currencyCode, subtotalMinor, discountMinor: 0, totalMinor: subtotalMinor,
-      paymentMethod: 'cash', cashReceivedMinor, changeMinor, paymentStatus: 'paid', createdAt, syncStatus: 'pending',
+      paymentMethod: 'cash', cashReceivedMinor, changeMinor, paymentStatus: 'paid', cashierShiftId: cashierShift.id, createdAt, syncStatus: 'pending',
     }
 
     await db.sales.add(sale)
@@ -342,7 +342,7 @@ export async function calculateExpectedCash(shift: CashShift) {
     db.sales.where('tenantId').equals(shift.tenantId).toArray(),
     db.cashMovements.where('shiftId').equals(shift.id).toArray(),
   ])
-  const cashSales = sales.filter(s => s.createdAt >= shift.openedAt && (!shift.closedAt || s.createdAt <= shift.closedAt) && s.paymentMethod === 'cash' && s.paymentStatus === 'paid').reduce((sum, s) => sum + s.totalMinor, 0)
+  const cashSales = sales.filter(s => s.cashierShiftId === shift.id && s.paymentMethod === 'cash' && s.paymentStatus === 'paid').reduce((sum, s) => sum + s.totalMinor, 0)
   return shift.openingCashMinor + cashSales + movements.filter(m => m.direction === 'in').reduce((sum,m) => sum + m.amountMinor,0) - movements.filter(m => m.direction === 'out').reduce((sum,m) => sum + m.amountMinor,0)
 }
 export async function closeCashShift(tenantId: string, countedCashMinor: number) {
