@@ -8,7 +8,9 @@ export async function saveBusiness(input:Pick<Business,'name'|'countryCode'|'cur
  if(!/^[A-Z]{2}$/.test(countryCode))throw new Error('Enter a valid 2-letter country code.')
  if(!/^[A-Z]{3}$/.test(currencyCode))throw new Error('Enter a valid 3-letter currency code.')
  try{new Intl.DateTimeFormat('en',{timeZone})}catch{throw new Error('Enter a valid IANA time zone, e.g. Asia/Colombo.')}
- const business:Business={id:existingId??id(),name,countryCode,currencyCode,timeZone,address:input.address?.trim()||undefined,phone:input.phone?.trim()||undefined,createdAt:existingId?(await db.businesses.get(existingId))?.createdAt??now():now(),updatedAt:now()}
+ const existing=existingId?await db.businesses.get(existingId):undefined
+ if(existingId&&existing&&existing.currencyCode!==currencyCode){const [productCount,saleCount]=await Promise.all([db.products.where('tenantId').equals(existingId).count(),db.sales.where('tenantId').equals(existingId).count()]);if(productCount||saleCount)throw new Error('Currency cannot be changed after products or sales have been recorded. Create a separate business to use another currency.')}
+ const business:Business={id:existingId??id(),name,countryCode,currencyCode,timeZone,address:input.address?.trim()||undefined,phone:input.phone?.trim()||undefined,createdAt:existing?.createdAt??now(),updatedAt:now()}
  await db.transaction('rw',db.businesses,db.settings,async()=>{await db.businesses.put(business);await db.settings.put({key:'activeBusinessId',value:business.id})})
  return business
 }
