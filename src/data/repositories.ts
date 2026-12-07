@@ -323,7 +323,7 @@ export async function recordCashMovement(business: Business, direction: 'in' | '
   if (!cleanReason) throw new Error('A reason is required.')
   if (!idempotencyKey) throw new Error('Transaction reference is missing.')
   let saved: CashMovement | undefined
-  await db.transaction('rw', [db.cashShifts, db.cashMovements], async () => {
+  await db.transaction('rw', [db.cashShifts, db.cashMovements, db.sales], async () => {
     const duplicate = await db.cashMovements.where('[tenantId+idempotencyKey]').equals([business.id, idempotencyKey]).first()
     if (duplicate) throw new Error('This cash movement has already been recorded.')
     const shift = await getOpenCashShift(business.id)
