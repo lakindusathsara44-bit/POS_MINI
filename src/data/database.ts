@@ -41,6 +41,7 @@ export interface Sale {
   subtotalMinor: number
   discountMinor: number
   totalMinor: number
+  cashierShiftId?: string
   paymentMethod: 'cash'
   cashReceivedMinor: number
   changeMinor: number
@@ -107,6 +108,10 @@ export interface PurchaseItem {
   lineTotalMinor: number
 }
 
+export interface CashierShift { id:string; tenantId:string; cashierName:string; openingCashMinor:number; openedAt:string; closedAt?:string; closingCashMinor?:number; expectedCashMinor?:number; varianceMinor?:number; status:'open'|'closed' }
+export interface CashMovement { id:string; tenantId:string; shiftId:string; type:'cash_in'|'cash_out'|'refund'; amountMinor:number; reason:string; referenceId?:string; createdAt:string }
+export interface SaleReturn { id:string; tenantId:string; saleId:string; receiptNumberSnapshot:string; idempotencyKey:string; refundMethod:'cash'; totalRefundMinor:number; reason:string; createdAt:string }
+export interface SaleReturnItem { id:string; tenantId:string; returnId:string; saleId:string; saleItemId:string; productId:string; productNameSnapshot:string; skuSnapshot:string; quantity:number; unitPriceMinor:number; lineTotalMinor:number; restock:boolean }
 export interface OutboxOperation {
   id: string
   tenantId: string
@@ -132,6 +137,10 @@ class PosDatabase extends Dexie {
   suppliers!: Table<Supplier, string>
   purchases!: Table<Purchase, string>
   purchaseItems!: Table<PurchaseItem, string>
+  cashierShifts!: Table<CashierShift, string>
+  cashMovements!: Table<CashMovement, string>
+  saleReturns!: Table<SaleReturn, string>
+  saleReturnItems!: Table<SaleReturnItem, string>
   outbox!: Table<OutboxOperation, string>
   settings!: Table<LocalSetting, string>
 
@@ -173,6 +182,22 @@ class PosDatabase extends Dexie {
       suppliers: 'id,tenantId,[tenantId+name]',
       purchases: 'id,tenantId,supplierId,[tenantId+createdAt],&[tenantId+referenceNumber],&[tenantId+idempotencyKey]',
       purchaseItems: 'id,tenantId,purchaseId,[tenantId+purchaseId],productId',
+      outbox: 'id,tenantId,status,idempotencyKey,createdAt',
+      settings: 'key',
+    })
+    this.version(5).stores({
+      businesses: 'id,name,countryCode',
+      products: 'id,tenantId,[tenantId+sku],[tenantId+barcode],category,isActive,updatedAt',
+      sales: 'id,tenantId,branchId,[tenantId+createdAt],&[tenantId+receiptNumber],&[tenantId+idempotencyKey],syncStatus',
+      saleItems: 'id,tenantId,saleId,[tenantId+saleId],productId',
+      stockMovements: 'id,tenantId,productId,[tenantId+createdAt],referenceId',
+      suppliers: 'id,tenantId,[tenantId+name]',
+      purchases: 'id,tenantId,supplierId,[tenantId+createdAt],&[tenantId+referenceNumber],&[tenantId+idempotencyKey]',
+      purchaseItems: 'id,tenantId,purchaseId,[tenantId+purchaseId],productId',
+      cashierShifts: 'id,tenantId,[tenantId+status],[tenantId+openedAt]',
+      cashMovements: 'id,tenantId,shiftId,[tenantId+createdAt]',
+      saleReturns: 'id,tenantId,saleId,[tenantId+createdAt],&[tenantId+idempotencyKey]',
+      saleReturnItems: 'id,tenantId,returnId,saleId,[tenantId+saleId]',
       outbox: 'id,tenantId,status,idempotencyKey,createdAt',
       settings: 'key',
     })
