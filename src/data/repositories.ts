@@ -48,27 +48,32 @@ export async function saveProduct(tenantId: string, input: Pick<Product, 'name' 
   if (!sku) throw new Error('SKU is required.')
   if (!Number.isSafeInteger(input.priceMinor) || input.priceMinor < 0 || !Number.isSafeInteger(input.costMinor) || input.costMinor < 0) throw new Error('Price and cost must be valid amounts.')
   if (!Number.isSafeInteger(input.stockQuantity) || input.stockQuantity < 0 || !Number.isSafeInteger(input.reorderLevel) || input.reorderLevel < 0) throw new Error('Stock and reorder level must be whole numbers (0 or more).')
-  const all = await db.products.where('tenantId').equals(tenantId).toArray()
-  if (all.some(p => p.id !== existingId && p.sku.toLowerCase() === sku.toLowerCase())) throw new Error('That SKU is already used by another product.')
-  if (barcode && all.some(p => p.id !== existingId && p.barcode === barcode)) throw new Error('That barcode is already used by another product.')
-  const old = existingId ? await db.products.get(existingId) : undefined
-  if (existingId && (!old || old.tenantId !== tenantId)) throw new Error('Product not found in this business.')
-  const product: Product = {
-    id: existingId ?? id(), tenantId, name, sku, barcode, category: input.category.trim(),
-    priceMinor: input.priceMinor, costMinor: input.costMinor, stockQuantity: input.stockQuantity,
-    reorderLevel: input.reorderLevel, isActive: input.isActive, createdAt: old?.createdAt ?? now(), updatedAt: now(),
-  }
+
+  const productId = existingId ?? id()
+  let saved!: Product
   await db.transaction('rw', db.products, db.stockMovements, async () => {
-    await db.products.put(product)
+    // Read the latest stock and validate unique fields inside the same write
+    // transaction so an old edit form cannot overwrite a concurrent sale.
+    const all = await db.products.where('tenantId').equals(tenantId).toArray()
+    if (all.some(p => p.id !== existingId && p.sku.toLowerCase() === sku.toLowerCase())) throw new Error('That SKU is already used by another product.')
+    if (barcode && all.some(p => p.id !== existingId && p.barcode === barcode)) throw new Error('That barcode is already used by another product.')
+    const old = existingId ? all.find(p => p.id === existingId) : undefined
+    if (existingId && !old) throw new Error('Product not found in this business.')
+
+    saved = {
+      id: productId, tenantId, name, sku, barcode, category: input.category.trim(),
+      priceMinor: input.priceMinor, costMinor: input.costMinor, stockQuantity: input.stockQuantity,
+      reorderLevel: input.reorderLevel, isActive: input.isActive, createdAt: old?.createdAt ?? now(), updatedAt: now(),
+    }
+    await db.products.put(saved)
     const delta = input.stockQuantity - (old?.stockQuantity ?? 0)
     if (delta !== 0) {
-      const movement: StockMovement = { id: id(), tenantId, productId: product.id, quantityDelta: delta, reason: old ? 'adjustment' : 'opening', referenceId: product.id, createdAt: now() }
+      const movement: StockMovement = { id: id(), tenantId, productId: saved.id, quantityDelta: delta, reason: old ? 'adjustment' : 'opening', referenceId: saved.id, createdAt: now() }
       await db.stockMovements.add(movement)
     }
   })
-  return product
+  return saved
 }
-
 export async function deleteProduct(tenantId: string, productId: string) {
   const product = await db.products.get(productId)
   if (!product || product.tenantId !== tenantId) throw new Error('Product not found in this business.')
