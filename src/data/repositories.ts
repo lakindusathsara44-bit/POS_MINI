@@ -118,6 +118,8 @@ export async function completeCashSale(business: Business, lines: CheckoutLine[]
   await db.transaction('rw', [db.sales, db.saleItems, db.products, db.stockMovements, db.outbox, db.cashShifts], async () => {
     const duplicate = await db.sales.where('[tenantId+idempotencyKey]').equals([business.id, idempotencyKey]).first()
     if (duplicate) throw new Error('This sale has already been recorded.')
+    const cashierShift = await db.cashShifts.where('[tenantId+status]').equals([business.id, 'open']).first()
+    if (!cashierShift) throw new Error('Open a cashier shift before completing a cash sale.')
     const items: SaleItem[] = []
     let subtotalMinor = 0
 
