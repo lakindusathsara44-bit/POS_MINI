@@ -116,7 +116,9 @@ export async function completeCashSale(business: Business, lines: CheckoutLine[]
   if (!idempotencyKey) throw new Error('Sale reference is missing. Please try again.')
   const saleId = id()
   const createdAt = now()
-  const receiptNumber = `POS-${createdAt.slice(0, 10).replaceAll('-', '')}-${saleId.slice(0, 8).toUpperCase()}`
+  const receiptDateParts = new Intl.DateTimeFormat('en-CA', { timeZone: business.timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(createdAt))
+  const receiptDate = ['year', 'month', 'day'].map(type => receiptDateParts.find(part => part.type === type)?.value ?? '').join('')
+  const receiptNumber = `POS-${receiptDate}-${saleId.slice(0, 8).toUpperCase()}`
   let completed: CompletedSale | undefined
 
   await db.transaction('rw', [db.sales, db.saleItems, db.products, db.stockMovements, db.outbox, db.cashierShifts], async () => {
@@ -248,6 +250,11 @@ export async function createPurchase(business: Business, supplierId: string, lin
     if (duplicateKey) throw new Error('This purchase has already been recorded.')
     const duplicateRef = await db.purchases.where('[tenantId+referenceNumber]').equals([business.id, referenceNumber]).first()
     if (duplicateRef) throw new Error('That invoice/reference number is already used.')
+    const productIds = new Set<string>()
+    for (const line of lines) {
+      if (productIds.has(line.productId)) throw new Error('Add each product only once per purchase.')
+      productIds.add(line.productId)
+    }
     const quantities = new Map<string, number>()
     for (const line of lines) {
       if (!Number.isSafeInteger(line.quantity) || line.quantity < 1) throw new Error('Purchase quantities must be whole numbers greater than zero.')
