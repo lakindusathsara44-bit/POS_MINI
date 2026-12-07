@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CalendarDays, ChartNoAxesCombined, CircleDollarSign, ReceiptText, TrendingUp } from 'lucide-react'
+import { CalendarDays, BarChart3, CircleDollarSign, ReceiptText, TrendingUp } from 'lucide-react'
 import type { Business, Sale, SaleItem } from '../../data/database'
 import { formatMoney, listSales, listSaleItems } from '../../data/repositories'
 
@@ -77,7 +77,7 @@ export default function BusinessReports({ business, language }: { business: Busi
       <article><span className="report-stat-icon green"><CircleDollarSign/></span><small>{t.revenue}</small><b>{formatMoney(total, business.currencyCode)}</b><em>{range.from} – {range.to}</em></article>
       <article><span className="report-stat-icon blue"><ReceiptText/></span><small>{t.transactions}</small><b>{reportSales.length}</b><em>Paid sales</em></article>
       <article><span className="report-stat-icon purple"><TrendingUp/></span><small>{t.average}</small><b>{formatMoney(average, business.currencyCode)}</b><em>Per transaction</em></article>
-      <article><span className="report-stat-icon orange"><ChartNoAxesCombined/></span><small>{t.units}</small><b>{units}</b><em>Items sold</em></article>
+      <article><span className="report-stat-icon orange"><BarChart3/></span><small>{t.units}</small><b>{units}</b><em>Items sold</em></article>
     </div>
     {loading ? <div className="history-empty">Loading report…</div> : reportSales.length ? <div className="report-grid">
       <section className="panel report-panel"><div className="panel-head"><div><b>{t.trend}</b><small>{range.from} – {range.to}</small></div></div>

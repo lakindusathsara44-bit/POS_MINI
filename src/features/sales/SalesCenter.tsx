@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CalendarDays, ChevronDown, Eye, Printer, Search, ShoppingCart } from 'lucide-react'
+import { CalendarDays, Eye, Printer, Search, ShoppingCart } from 'lucide-react'
 import type { Business, Sale, SaleItem } from '../../data/database'
 import { formatMoney, listSales, listSaleItems } from '../../data/repositories'
 import Cashier from './Cashier'

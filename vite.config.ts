@@ -1,4 +1,0 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-import { VitePWA } from 'vite-plugin-pwa'
-export default defineConfig({plugins:[react(),VitePWA({registerType:'autoUpdate',includeAssets:['icon.svg'],manifest:{name:'POS Mini — Point of Sale',short_name:'POS Mini',description:'An offline-ready point of sale for everyday business.',lang:'en',start_url:'/',scope:'/',display:'standalone',background_color:'#f5f7fb',theme_color:'#101827',icons:[{src:'/icon.svg',sizes:'any',type:'image/svg+xml',purpose:'any maskable'}]},workbox:{globPatterns:['**/*.{js,css,html,svg,ico,png,webmanifest}']}})]})
