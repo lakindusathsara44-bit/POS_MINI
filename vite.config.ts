@@ -32,6 +32,10 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Remove old precache generations after an updated worker activates.
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true,
         globPatterns: ['**/*.{js,css,html,svg,ico,png,webmanifest}'],
       },
     }),
