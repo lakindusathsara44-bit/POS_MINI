@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CalendarDays, BarChart3, CircleDollarSign, ReceiptText, TrendingUp } from 'lucide-react'
-import type { Business, Sale, SaleItem } from '../../data/database'
-import { formatMoney, listSales, listSaleItems } from '../../data/repositories'
+import type { Business, Sale, SaleItem, SaleReturn, SaleReturnItem } from '../../data/database'
+import { formatMoney, listSales, listSaleItems, listSaleReturns, listSaleReturnItems } from '../../data/repositories'
 
 type Language = 'si' | 'en' | 'ta'
 const words = {
@@ -20,14 +20,16 @@ export default function BusinessReports({ business, language }: { business: Busi
   const t = words[language]
   const [sales, setSales] = useState<Sale[]>([])
   const [items, setItems] = useState<SaleItem[]>([])
+  const [returns, setReturns] = useState<SaleReturn[]>([])
+  const [returnItems, setReturnItems] = useState<SaleReturnItem[]>([])
   const [period, setPeriod] = useState<'today' | 'week' | 'month' | 'custom'>('week')
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
   const [loading, setLoading] = useState(true)
   useEffect(() => {
     let active = true
-    Promise.all([listSales(business.id), listSaleItems(business.id)]).then(([s, i]) => {
-      if (active) { setSales(s); setItems(i); setLoading(false) }
+    Promise.all([listSales(business.id), listSaleItems(business.id), listSaleReturns(business.id), listSaleReturnItems(business.id)]).then(([s, i, r, ri]) => {
+      if (active) { setSales(s); setItems(i); setReturns(r); setReturnItems(ri); setLoading(false) }
     }).catch(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [business.id])
@@ -39,33 +41,44 @@ export default function BusinessReports({ business, language }: { business: Busi
   }, [period, customFrom, customTo, today, business.timeZone])
   const reportSales = useMemo(() => sales.filter(s => {
     const key = dateKey(s.createdAt, business.timeZone)
-    return key >= range.from && key <= range.to && s.paymentStatus === 'paid'
+    return key >= range.from && key <= range.to && ['paid', 'partially_refunded', 'refunded'].includes(s.paymentStatus)
   }), [sales, range, business.timeZone])
-  const total = reportSales.reduce((sum, sale) => sum + sale.totalMinor, 0)
+  const reportSaleIds = useMemo(() => new Set(reportSales.map(s => s.id)), [reportSales])
+  const refundsBySale = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const record of returns) map.set(record.saleId, (map.get(record.saleId) ?? 0) + record.totalRefundMinor)
+    return map
+  }, [returns])
+  const netRevenue = (sale: Sale) => Math.max(0, sale.totalMinor - (refundsBySale.get(sale.id) ?? 0))
+  const total = reportSales.reduce((sum, sale) => sum + netRevenue(sale), 0)
   const average = reportSales.length ? Math.round(total / reportSales.length) : 0
-  const itemMap = useMemo(() => {
-    const saleIds = new Set(reportSales.map(s => s.id))
-    return items.filter(i => saleIds.has(i.saleId))
-  }, [items, reportSales])
-  const units = itemMap.reduce((sum, item) => sum + item.quantity, 0)
+  const returnedQuantityByItem = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const item of returnItems) if (reportSaleIds.has(item.saleId)) map.set(item.saleItemId, (map.get(item.saleItemId) ?? 0) + item.quantity)
+    return map
+  }, [returnItems, reportSaleIds])
+  const itemMap = useMemo(() => items.filter(i => reportSaleIds.has(i.saleId)), [items, reportSaleIds])
+  const units = itemMap.reduce((sum, item) => sum + Math.max(0, item.quantity - (returnedQuantityByItem.get(item.id) ?? 0)), 0)
   const topProducts = useMemo(() => {
     const map = new Map<string, { name: string; quantity: number; revenue: number }>()
     for (const item of itemMap) {
+      const returned = returnedQuantityByItem.get(item.id) ?? 0
+      const quantity = Math.max(0, item.quantity - returned)
       const current = map.get(item.productId) ?? { name: item.productNameSnapshot, quantity: 0, revenue: 0 }
-      current.quantity += item.quantity
-      current.revenue += item.lineTotalMinor
+      current.quantity += quantity
+      current.revenue += quantity * item.unitPriceMinor
       map.set(item.productId, current)
     }
-    return [...map.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 8)
-  }, [itemMap])
+    return [...map.values()].filter(item => item.quantity > 0).sort((a, b) => b.revenue - a.revenue).slice(0, 8)
+  }, [itemMap, returnedQuantityByItem])
   const daily = useMemo(() => {
     const map = new Map<string, number>()
     for (const sale of reportSales) {
       const key = dateKey(sale.createdAt, business.timeZone)
-      map.set(key, (map.get(key) ?? 0) + sale.totalMinor)
+      map.set(key, (map.get(key) ?? 0) + netRevenue(sale))
     }
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-14)
-  }, [reportSales, business.timeZone])
+  }, [reportSales, business.timeZone, refundsBySale])
   const maxDaily = Math.max(1, ...daily.map(([, value]) => value))
   return <section className="reports-page">
     <div className="module-heading"><div><small>ANALYTICS</small><h1>{t.title}</h1><p>{t.subtitle}</p></div></div>
