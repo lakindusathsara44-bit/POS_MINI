@@ -68,7 +68,43 @@ export interface StockMovement {
   quantityDelta: number
   reason: 'opening' | 'sale' | 'purchase' | 'return' | 'adjustment'
   referenceId: string
+  note?: string
   createdAt: string
+}
+
+export interface Supplier {
+  id: string
+  tenantId: string
+  name: string
+  contactName?: string
+  phone?: string
+  email?: string
+  address?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Purchase {
+  id: string
+  tenantId: string
+  supplierId: string
+  supplierNameSnapshot: string
+  referenceNumber: string
+  idempotencyKey: string
+  totalCostMinor: number
+  createdAt: string
+}
+
+export interface PurchaseItem {
+  id: string
+  tenantId: string
+  purchaseId: string
+  productId: string
+  productNameSnapshot: string
+  skuSnapshot: string
+  quantity: number
+  unitCostMinor: number
+  lineTotalMinor: number
 }
 
 export interface OutboxOperation {
@@ -93,6 +129,9 @@ class PosDatabase extends Dexie {
   sales!: Table<Sale, string>
   saleItems!: Table<SaleItem, string>
   stockMovements!: Table<StockMovement, string>
+  suppliers!: Table<Supplier, string>
+  purchases!: Table<Purchase, string>
+  purchaseItems!: Table<PurchaseItem, string>
   outbox!: Table<OutboxOperation, string>
   settings!: Table<LocalSetting, string>
 
@@ -122,6 +161,18 @@ class PosDatabase extends Dexie {
       sales: 'id,tenantId,branchId,[tenantId+createdAt],&[tenantId+receiptNumber],&[tenantId+idempotencyKey],syncStatus',
       saleItems: 'id,tenantId,saleId,[tenantId+saleId],productId',
       stockMovements: 'id,tenantId,productId,[tenantId+createdAt],referenceId',
+      outbox: 'id,tenantId,status,idempotencyKey,createdAt',
+      settings: 'key',
+    })
+    this.version(4).stores({
+      businesses: 'id,name,countryCode',
+      products: 'id,tenantId,[tenantId+sku],[tenantId+barcode],category,isActive,updatedAt',
+      sales: 'id,tenantId,branchId,[tenantId+createdAt],&[tenantId+receiptNumber],&[tenantId+idempotencyKey],syncStatus',
+      saleItems: 'id,tenantId,saleId,[tenantId+saleId],productId',
+      stockMovements: 'id,tenantId,productId,[tenantId+createdAt],referenceId',
+      suppliers: 'id,tenantId,[tenantId+name]',
+      purchases: 'id,tenantId,supplierId,[tenantId+createdAt],&[tenantId+referenceNumber],&[tenantId+idempotencyKey]',
+      purchaseItems: 'id,tenantId,purchaseId,[tenantId+purchaseId],productId',
       outbox: 'id,tenantId,status,idempotencyKey,createdAt',
       settings: 'key',
     })
