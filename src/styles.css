@@ -330,3 +330,18 @@ main>header{height:67px;position:sticky;top:0;z-index:20;background:#ffffffed;ba
 .shell[data-theme="dark"] .receipt-dialog{background:#171f2b}
 .shell[data-theme="dark"] .receipt-dialog-head{color:#e4eaf2}
 @media(prefers-reduced-motion:reduce){.shell[data-theme="dark"] *{transition:none!important}}
+
+.recent-activity-list{display:flex;flex-direction:column}
+.recent-activity-item{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #eff2f6}
+.recent-activity-item:last-child{border-bottom:0}
+.activity-icon{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;background:#edf3ff;color:#4776c4}
+.activity-icon.refund{background:#fff4e7;color:#c58b40}
+.recent-activity-item>div{min-width:0;display:flex;flex-direction:column;gap:3px}
+.recent-activity-item>div>b{font-size:10px;color:#46566c}
+.recent-activity-item>div>small{font-size:9px;color:#98a3b1;overflow-wrap:anywhere}
+.recent-activity-item>strong{font-size:10px;color:#3f5f89;white-space:nowrap}
+.shell[data-theme="dark"] .recent-activity-item{border-color:#2b3544}
+.shell[data-theme="dark"] .recent-activity-item>div>b{color:#d5deea}
+.shell[data-theme="dark"] .recent-activity-item>strong{color:#b9d3f5}
+.shell[data-theme="dark"] .activity-icon{background:#293c56;color:#a8c8f4}
+.shell[data-theme="dark"] .activity-icon.refund{background:#493b2a;color:#f2c27d}
