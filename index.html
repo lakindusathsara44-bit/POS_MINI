@@ -18,6 +18,63 @@
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%icon.svg" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
     <title>POS Mini — Point of Sale</title>
+    <!-- Critical shell styles keep the app readable if a cached browser misses
+         the versioned Vite stylesheet during a deployment transition. -->
+    <style>
+      :root{font-family:Arial,sans-serif;color:#263449;background:#f5f7fb;font-synthesis:none}
+      *,*::before,*::after{box-sizing:border-box}
+      html,body,#root{margin:0;min-width:320px;min-height:100%;background:#f5f7fb}
+      body{min-height:100vh;font-size:14px;line-height:1.5}
+      button,input,select,textarea{font:inherit}
+      button{cursor:pointer}
+      .shell{min-height:100vh;display:flex;background:#f5f7fb}
+      .sidebar{width:248px;flex:0 0 248px;min-height:100vh;background:#fff;border-right:1px solid #e7ecf2;padding:22px 15px 16px;display:flex;flex-direction:column}
+      .brand{display:flex;align-items:center;gap:11px;padding:2px 8px 25px}
+      .brand-icon{width:38px;height:38px;border-radius:11px;background:#eaf1fc;color:#315b91;display:grid;place-items:center}
+      .brand>span:nth-child(2),.local-state span{display:flex;flex-direction:column}
+      .brand b{font-size:16px;color:#263c59}
+      .brand small,.local-state small{font-size:10px;color:#8290a3}
+      .caption{display:block;padding:8px 10px;color:#8290a3;font-size:10px;font-weight:700;letter-spacing:1px}
+      .business,.nav{width:100%;display:flex;align-items:center;gap:10px;border:0;border-radius:8px;padding:11px;background:transparent;color:#526176;text-align:left}
+      .business{border:1px solid #e7ecf2;background:#fafbfd;margin:4px 0 17px}
+      .business>span{flex:1;min-width:0;display:flex;flex-direction:column}
+      .business b{font-size:11px}.business small{font-size:9px;color:#8290a3}
+      .sidebar nav{display:flex;flex-direction:column;gap:4px}
+      .nav{min-height:41px;font-size:11px;font-weight:600}
+      .nav.active{background:#edf3fc;color:#315b91}
+      .side-bottom{margin-top:auto}
+      .local-state{display:flex;align-items:center;gap:9px;padding:12px 9px;border-top:1px solid #edf0f4}
+      .local-state>i,.storage>i{width:8px;height:8px;border-radius:50%;background:#2eaa79;flex:none}
+      .local-state b{font-size:10px}
+      .owner{display:flex;align-items:center;gap:9px;padding:11px 9px;border-top:1px solid #edf0f4;font-size:10px}
+      .owner>span{width:29px;height:29px;border-radius:50%;background:#eaf1fc;color:#315b91;display:grid;place-items:center}
+      main{min-width:0;flex:1}
+      main>header{height:67px;position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid #e7ecf2;display:flex;align-items:center;justify-content:space-between;padding:0 30px;gap:18px}
+      .head-left,.head-right{display:flex;align-items:center;gap:14px}
+      .content{max-width:1440px;margin:0 auto;padding:30px}
+      .module,.panel,.setup-module{background:#fff;border:1px solid #e7ecf2;border-radius:12px;padding:22px}
+      .heading,.module-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}
+      .heading h1,.module-heading h1{margin:4px 0;color:#263449;font-size:26px}
+      .heading p,.module-heading p{margin:0;color:#8290a3}
+      .data-form{display:grid;gap:15px;max-width:560px}
+      .data-form label{display:grid;gap:6px;color:#526176;font-size:12px;font-weight:600}
+      .data-form input{width:100%;min-height:42px;padding:9px 11px;border:1px solid #dce3ec;border-radius:8px;background:#fff;color:#263449}
+      .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+      .primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:9px 15px;border:0;border-radius:8px;background:#315b91;color:#fff;font-weight:700}
+      .outline{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:8px 13px;border:1px solid #dce3ec;border-radius:8px;background:#fff;color:#315b91}
+      .form-error{color:#b42318}
+      .mobile-menu,.mobile-close,.backdrop{display:none}
+      @media(max-width:760px){
+        .sidebar{position:fixed;left:-260px;top:0;z-index:40;height:100dvh;transition:left .2s}
+        .sidebar.open{left:0}
+        .mobile-menu,.mobile-close{display:inline-flex}
+        main>header{height:60px;padding:0 14px}
+        .head-right{gap:8px}
+        .head-right .search{display:none}
+        .content{padding:18px 14px}
+        .form-grid{grid-template-columns:1fr}
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
