@@ -38,13 +38,14 @@ jobs:
       - name: Check TypeScript
         run: npm run typecheck
 
+      - name: Run automated tests
+        run: npm test
+
       - name: Build production site
         run: npm run build
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       # Each retry gets a distinct artifact name. GitHub retains artifacts
       # from earlier attempts in the same workflow run; a fixed name makes

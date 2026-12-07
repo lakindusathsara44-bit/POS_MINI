@@ -45,7 +45,7 @@ export interface Sale {
   paymentMethod: 'cash'
   cashReceivedMinor: number
   changeMinor: number
-  paymentStatus: 'paid' | 'partially_paid' | 'unpaid' | 'refunded'
+  paymentStatus: 'paid' | 'partially_refunded' | 'partially_paid' | 'unpaid' | 'refunded'
   createdAt: string
   syncStatus: 'pending' | 'synced' | 'conflict'
 }

@@ -5,6 +5,7 @@ import {
   calculateExpectedCashFromRecords,
   closeCashierShift,
   completeCashSale,
+  createSaleReturn,
   openCashierShift,
   saveBusiness,
   saveProduct,
@@ -30,6 +31,8 @@ describe('cash reconciliation', () => {
     // Opening 5,000 + sales 4,000 + cash-in 500 - refund 2,400 - cash-out 300.
     expect(expected).toBe(6800)
   })
+
+
 })
 
 describe('cash sale idempotency', () => {
@@ -73,5 +76,39 @@ describe('cash sale idempotency', () => {
     expect(await db.sales.where('tenantId').equals(business.id).count()).toBe(1)
     expect(savedProduct?.stockQuantity).toBe(9)
     expect(await db.stockMovements.where('referenceId').equals(first.sale.id).count()).toBe(1)
+  })
+  it('tracks partial then full refunds without exceeding sold quantities', async () => {
+    const business = await saveBusiness({
+      name: 'Return Test Shop',
+      countryCode: 'LK',
+      currencyCode: 'LKR',
+      timeZone: 'Asia/Colombo',
+    })
+    const product = await saveProduct(business.id, {
+      name: 'Returnable item',
+      sku: 'RETURN-001',
+      category: 'General',
+      priceMinor: 12500,
+      costMinor: 7000,
+      stockQuantity: 10,
+      reorderLevel: 2,
+      isActive: true,
+    })
+    await openCashierShift(business.id, 'Test cashier', 0)
+    const sale = await completeCashSale(business, [{ productId: product.id, quantity: 3 }], 37500, 'return-sale-key')
+
+    const firstReturn = await createSaleReturn(business, sale.sale.id, [
+      { saleItemId: sale.items[0].id, quantity: 1, restock: true },
+    ], 'Customer changed mind', 'return-key-1')
+    expect(firstReturn.record.totalRefundMinor).toBe(12500)
+    expect((await db.sales.get(sale.sale.id))?.paymentStatus).toBe('partially_refunded')
+    expect((await db.products.get(product.id))?.stockQuantity).toBe(8)
+
+    await createSaleReturn(business, sale.sale.id, [
+      { saleItemId: sale.items[0].id, quantity: 2, restock: false },
+    ], 'Remaining items returned', 'return-key-2')
+    expect((await db.sales.get(sale.sale.id))?.paymentStatus).toBe('refunded')
+    expect(await db.cashMovements.where('shiftId').equals((await db.cashierShifts.where('tenantId').equals(business.id).first())!.id).toArray()).toHaveLength(2)
+    expect((await db.products.get(product.id))?.stockQuantity).toBe(8)
   })
 })
