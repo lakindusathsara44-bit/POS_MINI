@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Lock, LockOpen, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import type { Business, CashierShift, CashMovement } from '../../data/database'
-import { amountToMinor, calculateExpectedCash, closeCashierShift, formatMoney, getOpenShift, listCashMovements, listShifts, openCashierShift, recordCashMovement } from '../../data/repositories'
+import { amountToMinor, closeCashierShift, formatMoney, getOpenShift, listCashMovements, listShifts, openCashierShift, recordCashMovement } from '../../data/repositories'
 type Language='si'|'en'|'ta'
 const words:Record<Language,Record<string,string>>={
  en:{title:'Cash & shifts',sub:'Open a shift, record drawer movements and reconcile cash.',open:'Open shift',close:'Close shift',cashier:'Cashier name',opening:'Opening cash',counted:'Counted cash',expected:'Expected cash',variance:'Variance',cashIn:'Cash in',cashOut:'Cash out',amount:'Amount',reason:'Reason',save:'Save',history:'Shift history',movements:'Cash movements',noOpen:'No open shift',opened:'Shift opened.',closed:'Shift closed.',saved:'Cash movement saved.',none:'No shifts recorded.'},
