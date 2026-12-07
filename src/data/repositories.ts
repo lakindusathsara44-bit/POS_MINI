@@ -172,3 +172,9 @@ export async function completeCashSale(business: Business, lines: CheckoutLine[]
 export async function listSales(tenantId: string) {
   return db.sales.where('tenantId').equals(tenantId).reverse().sortBy('createdAt')
 }
+
+
+export async function listSaleItems(tenantId: string, saleId?: string) {
+  const items = await db.saleItems.where('tenantId').equals(tenantId).toArray()
+  return saleId ? items.filter(item => item.saleId === saleId) : items
+}
