@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowDownLeft, ArrowUpRight, Lock, LockOpen } from 'lucide-react'
 import type { Business, CashShift } from '../../data/database'
-import { amountToMinor, calculateExpectedCash, closeCashShift, formatMoney, getOpenCashShift, listCashShifts, openCashShift, recordCashMovement } from '../../data/repositories'
+import { amountToMinor, closeCashShift, formatMoney, getOpenCashShift, listCashShifts, openCashShift, recordCashMovement } from '../../data/repositories'
 
 type Language = 'si' | 'en' | 'ta'
 const labels = {
