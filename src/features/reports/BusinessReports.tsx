@@ -44,19 +44,22 @@ export default function BusinessReports({ business, language }: { business: Busi
     return key >= range.from && key <= range.to && ['paid', 'partially_refunded', 'refunded'].includes(s.paymentStatus)
   }), [sales, range, business.timeZone])
   const reportSaleIds = useMemo(() => new Set(reportSales.map(s => s.id)), [reportSales])
-  const refundsBySale = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const record of returns) map.set(record.saleId, (map.get(record.saleId) ?? 0) + record.totalRefundMinor)
-    return map
-  }, [returns])
-  const netRevenue = (sale: Sale) => Math.max(0, sale.totalMinor - (refundsBySale.get(sale.id) ?? 0))
-  const total = reportSales.reduce((sum, sale) => sum + netRevenue(sale), 0)
+  // Attribute refunds to the date the refund was actually issued, not the
+  // original sale date. This keeps historical period reports accurate.
+  const reportReturns = useMemo(() => returns.filter(record => {
+    const key = dateKey(record.createdAt, business.timeZone)
+    return key >= range.from && key <= range.to
+  }), [returns, range, business.timeZone])
+  const refundTotal = reportReturns.reduce((sum, record) => sum + record.totalRefundMinor, 0)
+  const grossSales = reportSales.reduce((sum, sale) => sum + sale.totalMinor, 0)
+  const total = grossSales - refundTotal
   const average = reportSales.length ? Math.round(total / reportSales.length) : 0
+  const reportReturnIds = useMemo(() => new Set(reportReturns.map(record => record.id)), [reportReturns])
   const returnedQuantityByItem = useMemo(() => {
     const map = new Map<string, number>()
-    for (const item of returnItems) if (reportSaleIds.has(item.saleId)) map.set(item.saleItemId, (map.get(item.saleItemId) ?? 0) + item.quantity)
+    for (const item of returnItems) if (reportReturnIds.has(item.returnId) && reportSaleIds.has(item.saleId)) map.set(item.saleItemId, (map.get(item.saleItemId) ?? 0) + item.quantity)
     return map
-  }, [returnItems, reportSaleIds])
+  }, [returnItems, reportReturnIds, reportSaleIds])
   const itemMap = useMemo(() => items.filter(i => reportSaleIds.has(i.saleId)), [items, reportSaleIds])
   const units = itemMap.reduce((sum, item) => sum + Math.max(0, item.quantity - (returnedQuantityByItem.get(item.id) ?? 0)), 0)
   const topProducts = useMemo(() => {
@@ -75,10 +78,14 @@ export default function BusinessReports({ business, language }: { business: Busi
     const map = new Map<string, number>()
     for (const sale of reportSales) {
       const key = dateKey(sale.createdAt, business.timeZone)
-      map.set(key, (map.get(key) ?? 0) + netRevenue(sale))
+      map.set(key, (map.get(key) ?? 0) + sale.totalMinor)
+    }
+    for (const record of reportReturns) {
+      const key = dateKey(record.createdAt, business.timeZone)
+      map.set(key, (map.get(key) ?? 0) - record.totalRefundMinor)
     }
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-14)
-  }, [reportSales, business.timeZone, refundsBySale])
+  }, [reportSales, reportReturns, business.timeZone])
   const maxDaily = Math.max(1, ...daily.map(([, value]) => value))
   return <section className="reports-page">
     <div className="module-heading"><div><small>ANALYTICS</small><h1>{t.title}</h1><p>{t.subtitle}</p></div></div>
