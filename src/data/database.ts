@@ -155,7 +155,9 @@ class PosDatabase extends Dexie {
   suppliers!: Table<Supplier, string>
   purchases!: Table<Purchase, string>
   purchaseItems!: Table<PurchaseItem, string>
-  cashShifts!: Table<CashShift, string>\n  cashMovements!: Table<CashMovement, string>\n  outbox!: Table<OutboxOperation, string>
+  cashShifts!: Table<CashShift, string>
+  cashMovements!: Table<CashMovement, string>
+  outbox!: Table<OutboxOperation, string>
   settings!: Table<LocalSetting, string>
 
   constructor() {

@@ -6,7 +6,8 @@ import BusinessSetup from './features/business/BusinessSetup'
 import ProductManager from './features/products/ProductManager'
 import SalesCenter from './features/sales/SalesCenter'
 import BusinessReports from './features/reports/BusinessReports'
-import InventoryCenter from './features/inventory/InventoryCenter'\nimport CashManagement from './features/cash/CashManagement'
+import InventoryCenter from './features/inventory/InventoryCenter'
+import CashManagement from './features/cash/CashManagement'
 
 type Page = 'overview' | 'sales' | 'products' | 'inventory' | 'reports' | 'customers' | 'cash' | 'settings'
 type Language = 'si' | 'en' | 'ta'
@@ -77,7 +78,8 @@ export default function App() {
         {!business ? <><div className="heading"><div><small>POS MINI</small><h1>Welcome to POS Mini</h1><p>Set up your business to start adding products.</p></div></div><BusinessSetup onSaved={businessSaved}/></>
           : page === 'products' ? <ProductManager business={business} onChanged={() => void refresh()}/>
           : page === 'sales' ? <SalesCenter business={business} language={lang} onSaleComplete={() => void refresh()}/>
-          : page === 'cash' ? <CashManagement business={business} language={lang}/>\n          : page === 'reports' ? <BusinessReports business={business} language={lang}/>
+          : page === 'cash' ? <CashManagement business={business} language={lang}/>
+          : page === 'reports' ? <BusinessReports business={business} language={lang}/>
           : page === 'inventory' ? <InventoryCenter business={business} language={lang} onChanged={() => void refresh()}/>
           : page === 'settings' ? <><div className="heading"><div><small>WORKSPACE</small><h1>{t.settings}</h1><p>Manage your business details, currency and local preferences.</p></div></div><BusinessSetup business={business} onSaved={businessSaved}/></>
           : page === 'overview' ? <>
