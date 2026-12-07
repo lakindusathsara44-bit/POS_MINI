@@ -390,17 +390,24 @@ export async function createSaleReturn(business:Business,saleId:string,lines:{sa
     const duplicate=await db.saleReturns.where('[tenantId+idempotencyKey]').equals([business.id,idempotencyKey]).first()
     if(duplicate) throw new Error('This return has already been recorded.')
     const sale=await db.sales.get(saleId)
-    if(!sale||sale.tenantId!==business.id||sale.paymentStatus!=='paid') throw new Error('Only a paid sale can be returned.')
+    if(!sale||sale.tenantId!==business.id||!['paid','partially_refunded'].includes(sale.paymentStatus)) throw new Error('Only a paid or partially refunded sale can be returned.')
     const sold=await db.saleItems.where('saleId').equals(saleId).toArray()
     const previous=await db.saleReturnItems.where('saleId').equals(saleId).toArray()
+    const requestedByItem=new Map<string,number>()
+    for(const line of lines){
+      if(!Number.isSafeInteger(line.quantity)||line.quantity<1) throw new Error('Return quantities must be whole numbers greater than zero.')
+      requestedByItem.set(line.saleItemId,(requestedByItem.get(line.saleItemId)??0)+line.quantity)
+    }
+    for(const [saleItemId,quantity] of requestedByItem){
+      const source=sold.find(x=>x.id===saleItemId)
+      if(!source||source.tenantId!==business.id) throw new Error('A selected sale item is invalid.')
+      const returned=previous.filter(x=>x.saleItemId===saleItemId).reduce((n,x)=>n+x.quantity,0)
+      if(returned+quantity>source.quantity) throw new Error('Return quantity exceeds the remaining sold quantity.')
+    }
     const items:SaleReturnItem[]=[]
     let totalRefundMinor=0
     for(const line of lines){
-      if(!Number.isSafeInteger(line.quantity)||line.quantity<1) throw new Error('Return quantities must be whole numbers greater than zero.')
-      const source=sold.find(x=>x.id===line.saleItemId)
-      if(!source||source.tenantId!==business.id) throw new Error('A selected sale item is invalid.')
-      const returned=previous.filter(x=>x.saleItemId===source.id).reduce((n,x)=>n+x.quantity,0)
-      if(returned+line.quantity>source.quantity) throw new Error('Return quantity exceeds the remaining sold quantity.')
+      const source=sold.find(x=>x.id===line.saleItemId)!
       const lineTotalMinor=source.unitPriceMinor*line.quantity
       if(!Number.isSafeInteger(lineTotalMinor)) throw new Error('Refund amount is too large.')
       totalRefundMinor+=lineTotalMinor
@@ -410,18 +417,21 @@ export async function createSaleReturn(business:Business,saleId:string,lines:{sa
     const shift=await db.cashierShifts.where('tenantId').equals(business.id).filter(s=>s.status==='open').first()
     if(!shift) throw new Error('Open a cashier shift before issuing a cash refund.')
     const record:SaleReturn={id:returnId,tenantId:business.id,saleId,receiptNumberSnapshot:sale.receiptNumber,idempotencyKey,refundMethod:'cash',totalRefundMinor,reason:note,createdAt}
-    await db.saleReturns.add(record); await db.saleReturnItems.bulkAdd(items)
+    await db.saleReturns.add(record)
+    await db.saleReturnItems.bulkAdd(items)
     for(const item of items) if(item.restock){
       const product=await db.products.get(item.productId)
-      if(product&&product.tenantId===business.id){
-        await db.products.update(product.id,{stockQuantity:product.stockQuantity+item.quantity,updatedAt:createdAt})
-        await db.stockMovements.add({id:id(),tenantId:business.id,productId:product.id,quantityDelta:item.quantity,reason:'return',referenceId:returnId,note,createdAt})
-      }
+      if(!product||product.tenantId!==business.id) throw new Error('A returned product is no longer available in this business.')
+      const nextStock=product.stockQuantity+item.quantity
+      if(!Number.isSafeInteger(nextStock)) throw new Error('Resulting stock quantity is too large.')
+      await db.products.update(product.id,{stockQuantity:nextStock,updatedAt:createdAt})
+      await db.stockMovements.add({id:id(),tenantId:business.id,productId:product.id,quantityDelta:item.quantity,reason:'return',referenceId:returnId,note,createdAt})
     }
     await db.cashMovements.add({id:id(),tenantId:business.id,shiftId:shift.id,type:'refund',amountMinor:totalRefundMinor,reason:note,referenceId:returnId,createdAt})
     await db.outbox.add({id:id(),tenantId:business.id,operationType:'sale.returned',idempotencyKey,payload:{record,items},status:'pending',createdAt,attempts:0})
-    const allReturned=sold.every(source=>previous.filter(x=>x.saleItemId===source.id).reduce((n,x)=>n+x.quantity,0)+items.filter(x=>x.saleItemId===source.id).reduce((n,x)=>n+x.quantity,0)>=source.quantity)
-    if(allReturned) await db.sales.update(sale.id,{paymentStatus:'refunded'})
+    const allReturned=sold.every(source=>previous.filter(x=>x.saleItemId===source.id).reduce((n,x)=>n+x.quantity,0)+(requestedByItem.get(source.id)??0)>=source.quantity)
+    const anyReturned=previous.length>0||items.length>0
+    await db.sales.update(sale.id,{paymentStatus:allReturned?'refunded':anyReturned?'partially_refunded':'paid'})
     result={record,items}
   })
   return result!
