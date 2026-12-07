@@ -1,0 +1,180 @@
+import { db, type Business, type Product, type Sale, type SaleItem, type StockMovement, type OutboxOperation } from './database'
+
+const now = () => new Date().toISOString()
+const id = () => crypto.randomUUID()
+
+export async function getActiveBusiness() {
+  const setting = await db.settings.get('activeBusinessId')
+  if (!setting) return undefined
+  return db.businesses.get(String(setting.value))
+}
+
+export async function saveBusiness(input: Pick<Business, 'name' | 'countryCode' | 'currencyCode' | 'timeZone' | 'address' | 'phone'>, existingId?: string) {
+  const name = input.name.trim()
+  const countryCode = input.countryCode.trim().toUpperCase()
+  const currencyCode = input.currencyCode.trim().toUpperCase()
+  const timeZone = input.timeZone.trim()
+  if (!name) throw new Error('Business name is required.')
+  if (!/^[A-Z]{2}$/.test(countryCode)) throw new Error('Enter a valid 2-letter country code.')
+  if (!/^[A-Z]{3}$/.test(currencyCode)) throw new Error('Enter a valid 3-letter currency code.')
+  try { new Intl.DateTimeFormat('en', { timeZone }) } catch { throw new Error('Enter a valid IANA time zone, e.g. Asia/Colombo.') }
+  const existing = existingId ? await db.businesses.get(existingId) : undefined
+  if (existingId && existing && existing.currencyCode !== currencyCode) {
+    const [productCount, saleCount] = await Promise.all([
+      db.products.where('tenantId').equals(existingId).count(),
+      db.sales.where('tenantId').equals(existingId).count(),
+    ])
+    if (productCount || saleCount) throw new Error('Currency cannot be changed after products or sales have been recorded. Create a separate business to use another currency.')
+  }
+  const business: Business = {
+    id: existingId ?? id(), name, countryCode, currencyCode, timeZone,
+    address: input.address?.trim() || undefined, phone: input.phone?.trim() || undefined,
+    createdAt: existing?.createdAt ?? now(), updatedAt: now(),
+  }
+  await db.transaction('rw', db.businesses, db.settings, async () => {
+    await db.businesses.put(business)
+    await db.settings.put({ key: 'activeBusinessId', value: business.id })
+  })
+  return business
+}
+
+export async function listProducts(tenantId: string) {
+  return db.products.where('tenantId').equals(tenantId).sortBy('name')
+}
+
+export async function saveProduct(tenantId: string, input: Pick<Product, 'name' | 'sku' | 'barcode' | 'category' | 'priceMinor' | 'costMinor' | 'stockQuantity' | 'reorderLevel' | 'isActive'>, existingId?: string) {
+  const name = input.name.trim(), sku = input.sku.trim(), barcode = input.barcode?.trim() || undefined
+  if (!name) throw new Error('Product name is required.')
+  if (!sku) throw new Error('SKU is required.')
+  if (!Number.isSafeInteger(input.priceMinor) || input.priceMinor < 0 || !Number.isSafeInteger(input.costMinor) || input.costMinor < 0) throw new Error('Price and cost must be valid amounts.')
+  if (!Number.isSafeInteger(input.stockQuantity) || input.stockQuantity < 0 || !Number.isSafeInteger(input.reorderLevel) || input.reorderLevel < 0) throw new Error('Stock and reorder level must be whole numbers (0 or more).')
+  const all = await db.products.where('tenantId').equals(tenantId).toArray()
+  if (all.some(p => p.id !== existingId && p.sku.toLowerCase() === sku.toLowerCase())) throw new Error('That SKU is already used by another product.')
+  if (barcode && all.some(p => p.id !== existingId && p.barcode === barcode)) throw new Error('That barcode is already used by another product.')
+  const old = existingId ? await db.products.get(existingId) : undefined
+  if (existingId && (!old || old.tenantId !== tenantId)) throw new Error('Product not found in this business.')
+  const product: Product = {
+    id: existingId ?? id(), tenantId, name, sku, barcode, category: input.category.trim(),
+    priceMinor: input.priceMinor, costMinor: input.costMinor, stockQuantity: input.stockQuantity,
+    reorderLevel: input.reorderLevel, isActive: input.isActive, createdAt: old?.createdAt ?? now(), updatedAt: now(),
+  }
+  await db.transaction('rw', db.products, db.stockMovements, async () => {
+    await db.products.put(product)
+    const delta = input.stockQuantity - (old?.stockQuantity ?? 0)
+    if (delta !== 0) {
+      const movement: StockMovement = { id: id(), tenantId, productId: product.id, quantityDelta: delta, reason: old ? 'adjustment' : 'opening', referenceId: product.id, createdAt: now() }
+      await db.stockMovements.add(movement)
+    }
+  })
+  return product
+}
+
+export async function deleteProduct(tenantId: string, productId: string) {
+  const product = await db.products.get(productId)
+  if (!product || product.tenantId !== tenantId) throw new Error('Product not found in this business.')
+  const [hasSales, hasMovements] = await Promise.all([
+    db.saleItems.where('productId').equals(productId).count(),
+    db.stockMovements.where('productId').equals(productId).count(),
+  ])
+  if (hasSales || hasMovements) {
+    await db.products.update(productId, { isActive: false, updatedAt: now() })
+    return 'archived' as const
+  }
+  await db.products.delete(productId)
+  return 'deleted' as const
+}
+
+export function currencyDigits(currency: string) {
+  return ['JPY', 'KRW', 'CLP', 'VND'].includes(currency.toUpperCase()) ? 0 : ['KWD', 'BHD', 'OMR', 'JOD', 'TND'].includes(currency.toUpperCase()) ? 3 : 2
+}
+
+export function amountToMinor(value: string, currency: string) {
+  const digits = currencyDigits(currency), n = Number(value)
+  if (!Number.isFinite(n) || n < 0) throw new Error('Enter a valid non-negative amount.')
+  const factor = 10 ** digits, minor = Math.round((n + Number.EPSILON) * factor)
+  if (!Number.isSafeInteger(minor)) throw new Error('Amount is too large.')
+  return minor
+}
+
+export function formatMoney(minor: number, currency: string) {
+  return new Intl.NumberFormat(undefined, {
+    style: 'currency', currency: currency.toUpperCase(),
+    minimumFractionDigits: currencyDigits(currency), maximumFractionDigits: currencyDigits(currency),
+  }).format(minor / 10 ** currencyDigits(currency))
+}
+
+export interface CheckoutLine { productId: string; quantity: number }
+export interface CompletedSale { sale: Sale; items: SaleItem[] }
+
+export async function completeCashSale(business: Business, lines: CheckoutLine[], cashReceivedMinor: number, idempotencyKey: string): Promise<CompletedSale> {
+  if (!lines.length) throw new Error('Add at least one product to the cart.')
+  if (!Number.isSafeInteger(cashReceivedMinor) || cashReceivedMinor < 0) throw new Error('Enter a valid cash amount.')
+  if (!idempotencyKey) throw new Error('Sale reference is missing. Please try again.')
+  const saleId = id()
+  const createdAt = now()
+  const receiptNumber = `POS-${createdAt.slice(0, 10).replaceAll('-', '')}-${saleId.slice(0, 8).toUpperCase()}`
+  let completed: CompletedSale | undefined
+
+  await db.transaction('rw', db.sales, db.saleItems, db.products, db.stockMovements, db.outbox, async () => {
+    const duplicate = await db.sales.where('[tenantId+idempotencyKey]').equals([business.id, idempotencyKey]).first()
+    if (duplicate) throw new Error('This sale has already been recorded.')
+    const items: SaleItem[] = []
+    let subtotalMinor = 0
+
+    for (const line of lines) {
+      if (!Number.isSafeInteger(line.quantity) || line.quantity < 1) throw new Error('Product quantities must be whole numbers greater than zero.')
+      const product = await db.products.get(line.productId)
+      if (!product || product.tenantId !== business.id || !product.isActive) throw new Error('A product in the cart is no longer available. Refresh the product list.')
+      if (product.stockQuantity < line.quantity) throw new Error(`Not enough stock for ${product.name}. Available: ${product.stockQuantity}.`)
+      const lineTotalMinor = product.priceMinor * line.quantity
+      if (!Number.isSafeInteger(lineTotalMinor)) throw new Error('Sale amount is too large.')
+      subtotalMinor += lineTotalMinor
+      if (!Number.isSafeInteger(subtotalMinor)) throw new Error('Sale total is too large.')
+      items.push({
+        id: id(), tenantId: business.id, saleId, productId: product.id,
+        productNameSnapshot: product.name, skuSnapshot: product.sku, quantity: line.quantity,
+        unitPriceMinor: product.priceMinor, lineTotalMinor,
+      })
+    }
+
+    if (cashReceivedMinor < subtotalMinor) throw new Error('Cash received is less than the amount due.')
+    const changeMinor = cashReceivedMinor - subtotalMinor
+    const sale: Sale = {
+      id: saleId, tenantId: business.id, branchId: 'local-default', receiptNumber, idempotencyKey,
+      businessNameSnapshot: business.name, businessAddressSnapshot: business.address, businessPhoneSnapshot: business.phone,
+      currencyCode: business.currencyCode, subtotalMinor, discountMinor: 0, totalMinor: subtotalMinor,
+      paymentMethod: 'cash', cashReceivedMinor, changeMinor, paymentStatus: 'paid', createdAt, syncStatus: 'pending',
+    }
+
+    await db.sales.add(sale)
+    await db.saleItems.bulkAdd(items)
+    for (const line of lines) {
+      const product = await db.products.get(line.productId)
+      if (!product || product.tenantId !== business.id || product.stockQuantity < line.quantity) throw new Error('Stock changed while completing the sale. No sale was saved.')
+      await db.products.update(product.id, { stockQuantity: product.stockQuantity - line.quantity, updatedAt: createdAt })
+      const movement: StockMovement = {
+        id: id(), tenantId: business.id, productId: product.id, quantityDelta: -line.quantity,
+        reason: 'sale', referenceId: saleId, createdAt,
+      }
+      await db.stockMovements.add(movement)
+    }
+    const outbox: OutboxOperation = {
+      id: id(), tenantId: business.id, operationType: 'sale.created', idempotencyKey,
+      payload: { sale, items }, status: 'pending', createdAt, attempts: 0,
+    }
+    await db.outbox.add(outbox)
+    completed = { sale, items }
+  })
+  if (!completed) throw new Error('The sale could not be completed.')
+  return completed
+}
+
+export async function listSales(tenantId: string) {
+  return db.sales.where('tenantId').equals(tenantId).reverse().sortBy('createdAt')
+}
+
+
+export async function listSaleItems(tenantId: string, saleId?: string) {
+  const items = await db.saleItems.where('tenantId').equals(tenantId).toArray()
+  return saleId ? items.filter(item => item.saleId === saleId) : items
+}
