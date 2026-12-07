@@ -75,7 +75,8 @@ export default function App() {
       <div className="content">
         {!business ? <><div className="heading"><div><small>POS MINI</small><h1>Welcome to POS Mini</h1><p>Set up your business to start adding products.</p></div></div><BusinessSetup onSaved={businessSaved}/></>
           : page === 'products' ? <ProductManager business={business} onChanged={() => void refresh()}/>
-          : page === 'sales' ? <SalesCenter business={business} language={lang} onSaleComplete={() => void refresh()}/>\n          : page === 'reports' ? <BusinessReports business={business} language={lang}/>
+          : page === 'sales' ? <SalesCenter business={business} language={lang} onSaleComplete={() => void refresh()}/>
+          : page === 'reports' ? <BusinessReports business={business} language={lang}/>
           : page === 'settings' ? <><div className="heading"><div><small>WORKSPACE</small><h1>{t.settings}</h1><p>Manage your business details, currency and local preferences.</p></div></div><BusinessSetup business={business} onSaved={businessSaved}/></>
           : page === 'overview' ? <>
             <div className="heading"><div><small>POS MINI</small><h1>{t.welcome}</h1><p>{t.subtitle}</p></div><span className="today"><Activity size={15}/>{t.today}</span></div>
