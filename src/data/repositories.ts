@@ -116,10 +116,17 @@ export async function completeCashSale(business: Business, lines: CheckoutLine[]
   let completed: CompletedSale | undefined
 
   await db.transaction('rw', [db.sales, db.saleItems, db.products, db.stockMovements, db.outbox, db.cashierShifts], async () => {
+    // Idempotent retries must return the original committed sale, even if its shift
+    // has since closed. Never require a new shift or deduct stock a second time.
+    const duplicate = await db.sales.where('[tenantId+idempotencyKey]').equals([business.id, idempotencyKey]).first()
+    if (duplicate) {
+      const previousItems = await db.saleItems.where('saleId').equals(duplicate.id).toArray()
+      completed = { sale: duplicate, items: previousItems }
+      return
+    }
+
     const shift = await db.cashierShifts.where('tenantId').equals(business.id).filter(s => s.status === 'open').first()
     if (!shift) throw new Error('Open a cashier shift before completing a cash sale.')
-    const duplicate = await db.sales.where('[tenantId+idempotencyKey]').equals([business.id, idempotencyKey]).first()
-    if (duplicate) throw new Error('This sale has already been recorded.')
     const items: SaleItem[] = []
     let subtotalMinor = 0
 
@@ -307,12 +314,30 @@ export async function listShifts(tenantId:string) {
 export async function listCashMovements(tenantId:string) {
   return db.cashMovements.where('tenantId').equals(tenantId).reverse().sortBy('createdAt')
 }
+export function calculateExpectedCashFromRecords(
+  openingCashMinor: number,
+  shiftId: string,
+  sales: Pick<Sale, 'cashierShiftId' | 'totalMinor'>[],
+  movements: Pick<CashMovement, 'shiftId' | 'type' | 'amountMinor'>[],
+) {
+  const cashSales = sales
+    .filter(sale => sale.cashierShiftId === shiftId)
+    .reduce((total, sale) => total + sale.totalMinor, 0)
+  const shiftMovements = movements.filter(movement => movement.shiftId === shiftId)
+  const cashIn = shiftMovements.filter(movement => movement.type === 'cash_in').reduce((total, movement) => total + movement.amountMinor, 0)
+  const cashOutAndRefunds = shiftMovements
+    .filter(movement => movement.type === 'cash_out' || movement.type === 'refund')
+    .reduce((total, movement) => total + movement.amountMinor, 0)
+
+  return openingCashMinor + cashSales + cashIn - cashOutAndRefunds
+}
+
 export async function calculateExpectedCash(tenantId:string, shift:CashierShift) {
-  const [sales,moves] = await Promise.all([db.sales.where('tenantId').equals(tenantId).toArray(),db.cashMovements.where('shiftId').equals(shift.id).toArray()])
-  return shift.openingCashMinor
-    + sales.filter(s=>s.cashierShiftId===shift.id && s.paymentStatus!=='refunded').reduce((n,s)=>n+s.totalMinor,0)
-    + moves.filter(m=>m.type==='cash_in').reduce((n,m)=>n+m.amountMinor,0)
-    - moves.filter(m=>m.type==='cash_out'||m.type==='refund').reduce((n,m)=>n+m.amountMinor,0)
+  const [sales,moves] = await Promise.all([
+    db.sales.where('tenantId').equals(tenantId).toArray(),
+    db.cashMovements.where('shiftId').equals(shift.id).toArray(),
+  ])
+  return calculateExpectedCashFromRecords(shift.openingCashMinor, shift.id, sales, moves)
 }
 export async function openCashierShift(tenantId:string,cashierName:string,openingCashMinor:number) {
   const name=cashierName.trim()

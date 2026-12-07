@@ -28,6 +28,7 @@ npm run dev
 ```bash
 npm run lint
 npm run typecheck
+npm test
 npm run build
 ```
 
@@ -37,7 +38,7 @@ npm run build
 3. Enter the cash received. The checkout is enabled only when the cash covers the amount due.
 4. Complete the sale and print the receipt from the receipt dialog.
 
-Purchases are recorded against a supplier and optional supplier invoice/reference number. Purchase receiving increases stock and recalculates weighted-average unit cost; manual stock adjustments require a reason and cannot reduce stock below zero. Purchase and adjustment records remain local to this browser/device until a hosted sync service is implemented.\n\nThe first cashier release supports cash payments only. It does not connect to card terminals, bank/payment gateways, fiscal devices or cash drawers. Discounts, tax calculation, weighted quantities, customer credit, refunds and cash-shift management are not included in this stage. No tax rate or tax-compliance claim is assumed. Browser printing opens the system print dialog; silent printing is not promised.
+Purchases are recorded against a supplier and optional supplier invoice/reference number. Purchase receiving increases stock and recalculates weighted-average unit cost; manual stock adjustments require a reason and cannot reduce stock below zero. Purchase and adjustment records remain local to this browser/device until a hosted sync service is implemented.\n\nThe first cashier release supports cash payments only. It does not connect to card terminals, bank/payment gateways, fiscal devices or cash drawers. Discounts, tax calculation, weighted quantities and customer credit are not included in this stage. Cashier shifts and cash reconciliation are available locally. Refund records and stock disposition are implemented in the data layer; a complete returns/refunds user workflow is still pending. No tax rate or tax-compliance claim is assumed. Browser printing opens the system print dialog; silent printing is not promised.
 
 The initial local branch identifier is a device-local default. Multi-branch selection and cross-device branch synchronization are not implemented.
 
