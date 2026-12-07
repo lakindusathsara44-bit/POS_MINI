@@ -228,7 +228,7 @@ export async function createPurchase(business: Business, supplierId: string, lin
   const purchaseId = id()
   const referenceNumber = referenceInput.trim() || `PUR-${createdAt.slice(0,10).replaceAll('-','')}-${purchaseId.slice(0,8).toUpperCase()}`
   let result: { purchase: Purchase; items: PurchaseItem[] } | undefined
-  await db.transaction('rw', db.suppliers, db.purchases, db.purchaseItems, db.products, db.stockMovements, db.outbox, async () => {
+  await db.transaction('rw', [db.suppliers, db.purchases, db.purchaseItems, db.products, db.stockMovements, db.outbox], async () => {
     const supplier = await db.suppliers.get(supplierId)
     if (!supplier || supplier.tenantId !== business.id) throw new Error('Select a valid supplier.')
     const duplicateKey = await db.purchases.where('[tenantId+idempotencyKey]').equals([business.id, idempotencyKey]).first()
