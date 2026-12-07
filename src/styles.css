@@ -345,3 +345,87 @@ main>header{height:67px;position:sticky;top:0;z-index:20;background:#ffffffed;ba
 .shell[data-theme="dark"] .recent-activity-item>strong{color:#b9d3f5}
 .shell[data-theme="dark"] .activity-icon{background:#293c56;color:#a8c8f4}
 .shell[data-theme="dark"] .activity-icon.refund{background:#493b2a;color:#f2c27d}
+
+
+/* Dark-mode contrast pass: cover every feature module, not only the overview. */
+:root[data-theme="dark"] .shell .content :where(h1,h2,h3,h4,h5,p,span,label,b,strong,small,em,td,th,li,legend,summary,dt,dd,output,caption),
+:root[data-theme="dark"] .shell .sidebar :where(h1,h2,h3,h4,h5,p,span,label,b,strong,small,em,td,th,li,legend,summary,dt,dd,output,caption),
+:root[data-theme="dark"] .shell main>header :where(h1,h2,h3,h4,h5,p,span,label,b,strong,small,em,td,th,li,legend,summary,dt,dd,output,caption){color:#d5dfeb!important}
+
+/* Keep the illustrated overview banner and printable receipt intentionally legible. */
+:root[data-theme="dark"] .hero small{color:#c5d7f0!important}
+:root[data-theme="dark"] .hero h2{color:#fff!important}
+:root[data-theme="dark"] .hero p{color:#d7e3f2!important}
+:root[data-theme="dark"] .hero .primary{color:#2d568c!important;background:#fff!important}
+:root[data-theme="dark"] .hero .receipt{background:#fff!important;color:#37577f!important}
+:root[data-theme="dark"] .hero .receipt b{color:#37577f!important}
+:root[data-theme="dark"] .hero .receipt strong{color:#39a77c!important}
+:root[data-theme="dark"] .print-receipt,
+:root[data-theme="dark"] .print-receipt *{color:#253348!important}
+
+/* Inputs and selectors across all feature modules. */
+:root[data-theme="dark"] .shell .content input:not([type="checkbox"]):not([type="radio"]),
+:root[data-theme="dark"] .shell .content select,
+:root[data-theme="dark"] .shell .content textarea{background:#202a38!important;color:#e4eaf2!important;border-color:#405067!important}
+:root[data-theme="dark"] .shell .content input::placeholder,
+:root[data-theme="dark"] .shell .content textarea::placeholder{color:#8493a7!important;opacity:1}
+:root[data-theme="dark"] .shell .content input[type="checkbox"],
+:root[data-theme="dark"] .shell .content input[type="radio"]{accent-color:#79a9ec}
+:root[data-theme="dark"] .shell .content input:disabled,
+:root[data-theme="dark"] .shell .content select:disabled,
+:root[data-theme="dark"] .shell .content textarea:disabled{background:#263242!important;color:#9eacbd!important;opacity:1}
+
+/* Tables, stock cards, tab bars and history panels. */
+:root[data-theme="dark"] .inventory-center .inventory-stats article,
+:root[data-theme="dark"] .inventory-center .inventory-search,
+:root[data-theme="dark"] .inventory-center .inventory-table-wrap,
+:root[data-theme="dark"] .inventory-center .inventory-dialog,
+:root[data-theme="dark"] .sales-center .sales-history,
+:root[data-theme="dark"] .sales-center .receipt-dialog,
+:root[data-theme="dark"] .returns-page .returns-panel,
+:root[data-theme="dark"] .cash-management .cash-shift-panel,
+:root[data-theme="dark"] .cash-management .cash-open-form,
+:root[data-theme="dark"] .cash-management .cash-history{background:#171f2b!important;border-color:#2b3544!important}
+:root[data-theme="dark"] .inventory-center .inventory-table th,
+:root[data-theme="dark"] .sales-center .sales-table th{background:#202a38!important;color:#aebdd0!important}
+:root[data-theme="dark"] .inventory-center .inventory-table td,
+:root[data-theme="dark"] .sales-center .sales-table td{border-color:#2b3544!important;color:#c5d0de!important}
+:root[data-theme="dark"] .inventory-center .inventory-table td>b,
+:root[data-theme="dark"] .inventory-center .inventory-table td>strong,
+:root[data-theme="dark"] .inventory-center .inventory-stats b,
+:root[data-theme="dark"] .sales-center .sales-table td>b,
+:root[data-theme="dark"] .sales-center .history-summary,
+:root[data-theme="dark"] .sales-center .history-summary>b{color:#e4eaf2!important}
+:root[data-theme="dark"] .inventory-center .inventory-panel-head{border-color:#2b3544!important;color:#e4eaf2!important}
+:root[data-theme="dark"] .inventory-center .inventory-tabs{border-color:#2b3544!important}
+:root[data-theme="dark"] .inventory-center .inventory-tabs button,
+:root[data-theme="dark"] .sales-center .sales-tabs button{color:#b3c0d0!important}
+:root[data-theme="dark"] .inventory-center .inventory-tabs button.active,
+:root[data-theme="dark"] .sales-center .sales-tabs button.active{background:#243954!important;color:#b9d3f5!important;border-color:#405a78!important}
+:root[data-theme="dark"] .inventory-center .inventory-total{background:#202a38!important;color:#c1ccda!important}
+:root[data-theme="dark"] .inventory-center .inventory-total b{color:#e4eaf2!important}
+:root[data-theme="dark"] .inventory-center .inventory-direction button,
+:root[data-theme="dark"] .inventory-center .inventory-action,
+:root[data-theme="dark"] .sales-center .view-sale{background:#202a38!important;border-color:#405067!important;color:#c5d5e9!important}
+:root[data-theme="dark"] .inventory-center .inventory-direction button.active{background:#29415e!important;color:#c3d9f8!important}
+:root[data-theme="dark"] .inventory-center .inventory-remove{background:#482c32!important;color:#ffc1c1!important}
+
+/* Preserve meaningful status colors and alerts against dark surfaces. */
+:root[data-theme="dark"] .online{color:#62d5a3!important}
+:root[data-theme="dark"] .offline{color:#f0bd70!important}
+:root[data-theme="dark"] .form-error{background:#40272a!important;border-color:#754348!important;color:#ffc0b8!important}
+:root[data-theme="dark"] .inventory-notice{background:#1d3a30!important;border-color:#315b48!important;color:#9be0ba!important}
+:root[data-theme="dark"] .inventory-low{background:#493724!important;color:#ffd08d!important}
+:root[data-theme="dark"] .inventory-ok{background:#1d3d32!important;color:#9ce0bc!important}
+:root[data-theme="dark"] .movement-positive{color:#72d6a6!important}
+:root[data-theme="dark"] .movement-negative{color:#f0a68a!important}
+:root[data-theme="dark"] .paid-pill{background:#1d3d32!important;color:#9ce0bc!important}
+:root[data-theme="dark"] .product-status{color:#9ce0bc!important}
+:root[data-theme="dark"] .product-status.inactive{color:#b8c3d1!important}
+:root[data-theme="dark"] .low-stock-label{color:#ffd08d!important}
+:root[data-theme="dark"] .danger-icon,
+:root[data-theme="dark"] .product-actions button.danger{color:#ff9d9d!important}
+:root[data-theme="dark"] .cash-management .change-row>b{color:#72d6a6!important}
+:root[data-theme="dark"] .returns-refund-total b{color:#e4eaf2!important}
+:root[data-theme="dark"] .history-empty,
+:root[data-theme="dark"] .inventory-empty{color:#aab8c9!important}
