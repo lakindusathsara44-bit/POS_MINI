@@ -1,4 +1,4 @@
-import { db, type Business, type Product, type Sale, type SaleItem, type StockMovement, type OutboxOperation, type Supplier, type Purchase, type PurchaseItem } from './database'
+import { db, type Business, type Product, type Sale, type SaleItem, type StockMovement, type OutboxOperation, type Supplier, type Purchase, type PurchaseItem, type CashierShift, type CashMovement, type SaleReturn, type SaleReturnItem } from './database'
 
 const now = () => new Date().toISOString()
 const id = () => crypto.randomUUID()
@@ -115,7 +115,9 @@ export async function completeCashSale(business: Business, lines: CheckoutLine[]
   const receiptNumber = `POS-${createdAt.slice(0, 10).replaceAll('-', '')}-${saleId.slice(0, 8).toUpperCase()}`
   let completed: CompletedSale | undefined
 
-  await db.transaction('rw', db.sales, db.saleItems, db.products, db.stockMovements, db.outbox, async () => {
+  await db.transaction('rw', [db.sales, db.saleItems, db.products, db.stockMovements, db.outbox, db.cashierShifts], async () => {
+    const shift = await db.cashierShifts.where('tenantId').equals(business.id).filter(s => s.status === 'open').first()
+    if (!shift) throw new Error('Open a cashier shift before completing a cash sale.')
     const duplicate = await db.sales.where('[tenantId+idempotencyKey]').equals([business.id, idempotencyKey]).first()
     if (duplicate) throw new Error('This sale has already been recorded.')
     const items: SaleItem[] = []
@@ -143,7 +145,7 @@ export async function completeCashSale(business: Business, lines: CheckoutLine[]
       id: saleId, tenantId: business.id, branchId: 'local-default', receiptNumber, idempotencyKey,
       businessNameSnapshot: business.name, businessAddressSnapshot: business.address, businessPhoneSnapshot: business.phone,
       currencyCode: business.currencyCode, subtotalMinor, discountMinor: 0, totalMinor: subtotalMinor,
-      paymentMethod: 'cash', cashReceivedMinor, changeMinor, paymentStatus: 'paid', createdAt, syncStatus: 'pending',
+      paymentMethod: 'cash', cashReceivedMinor, changeMinor, paymentStatus: 'paid', createdAt, syncStatus: 'pending', cashierShiftId: shift.id,
     }
 
     await db.sales.add(sale)
@@ -295,3 +297,105 @@ export async function adjustStock(business: Business, productId: string, quantit
     await db.outbox.add({ id: id(), tenantId: business.id, operationType: 'stock.adjusted', idempotencyKey, payload: movement, status: 'pending', createdAt, attempts: 0 })
   })
 }
+
+export async function getOpenShift(tenantId:string) {
+  return db.cashierShifts.where('tenantId').equals(tenantId).filter(s=>s.status==='open').first()
+}
+export async function listShifts(tenantId:string) {
+  return db.cashierShifts.where('tenantId').equals(tenantId).reverse().sortBy('openedAt')
+}
+export async function listCashMovements(tenantId:string) {
+  return db.cashMovements.where('tenantId').equals(tenantId).reverse().sortBy('createdAt')
+}
+export async function calculateExpectedCash(tenantId:string, shift:CashierShift) {
+  const [sales,moves] = await Promise.all([db.sales.where('tenantId').equals(tenantId).toArray(),db.cashMovements.where('shiftId').equals(shift.id).toArray()])
+  return shift.openingCashMinor
+    + sales.filter(s=>s.cashierShiftId===shift.id && s.paymentStatus!=='refunded').reduce((n,s)=>n+s.totalMinor,0)
+    + moves.filter(m=>m.type==='cash_in').reduce((n,m)=>n+m.amountMinor,0)
+    - moves.filter(m=>m.type==='cash_out'||m.type==='refund').reduce((n,m)=>n+m.amountMinor,0)
+}
+export async function openCashierShift(tenantId:string,cashierName:string,openingCashMinor:number) {
+  const name=cashierName.trim()
+  if(!name) throw new Error('Enter the cashier name.')
+  if(!Number.isSafeInteger(openingCashMinor)||openingCashMinor<0) throw new Error('Enter a valid opening cash amount.')
+  const shift:CashierShift={id:id(),tenantId,cashierName:name,openingCashMinor,openedAt:now(),status:'open'}
+  await db.transaction('rw',db.cashierShifts,async()=>{
+    const open=await db.cashierShifts.where('tenantId').equals(tenantId).filter(s=>s.status==='open').first()
+    if(open) throw new Error('A cashier shift is already open for this business on this device.')
+    await db.cashierShifts.add(shift)
+  })
+  return shift
+}
+export async function recordCashMovement(tenantId:string,type:'cash_in'|'cash_out',amountMinor:number,reason:string) {
+  const note=reason.trim()
+  if(!Number.isSafeInteger(amountMinor)||amountMinor<=0||!note) throw new Error('Enter a valid amount and reason.')
+  let movement:CashMovement|undefined
+  await db.transaction('rw',db.cashierShifts,db.cashMovements,db.sales,async()=>{
+    const shift=await db.cashierShifts.where('tenantId').equals(tenantId).filter(s=>s.status==='open').first()
+    if(!shift) throw new Error('There is no open cashier shift.')
+    const expected=await calculateExpectedCash(tenantId,shift)
+    if(type==='cash_out'&&amountMinor>expected) throw new Error('Cash out exceeds the expected drawer balance.')
+    movement={id:id(),tenantId,shiftId:shift.id,type,amountMinor,reason:note,createdAt:now()}
+    await db.cashMovements.add(movement)
+  })
+  return movement!
+}
+export async function closeCashierShift(tenantId:string,countedCashMinor:number) {
+  if(!Number.isSafeInteger(countedCashMinor)||countedCashMinor<0) throw new Error('Enter a valid counted cash amount.')
+  let closed:CashierShift|undefined
+  await db.transaction('rw',[db.cashierShifts,db.cashMovements,db.sales],async()=>{
+    const shift=await db.cashierShifts.where('tenantId').equals(tenantId).filter(s=>s.status==='open').first()
+    if(!shift) throw new Error('There is no open cashier shift.')
+    const expectedCashMinor=await calculateExpectedCash(tenantId,shift)
+    closed={...shift,closedAt:now(),closingCashMinor:countedCashMinor,expectedCashMinor,varianceMinor:countedCashMinor-expectedCashMinor,status:'closed'}
+    await db.cashierShifts.put(closed)
+  })
+  return closed!
+}
+export async function createSaleReturn(business:Business,saleId:string,lines:{saleItemId:string;quantity:number;restock:boolean}[],reason:string,idempotencyKey:string) {
+  const note=reason.trim()
+  if(!note||!lines.length||!idempotencyKey) throw new Error('Return reason, items and reference are required.')
+  const returnId=id(),createdAt=now()
+  let result:{record:SaleReturn;items:SaleReturnItem[]}|undefined
+  await db.transaction('rw',[db.sales,db.saleItems,db.saleReturns,db.saleReturnItems,db.products,db.stockMovements,db.cashierShifts,db.cashMovements,db.outbox],async()=>{
+    const duplicate=await db.saleReturns.where('[tenantId+idempotencyKey]').equals([business.id,idempotencyKey]).first()
+    if(duplicate) throw new Error('This return has already been recorded.')
+    const sale=await db.sales.get(saleId)
+    if(!sale||sale.tenantId!==business.id||sale.paymentStatus!=='paid') throw new Error('Only a paid sale can be returned.')
+    const sold=await db.saleItems.where('saleId').equals(saleId).toArray()
+    const previous=await db.saleReturnItems.where('saleId').equals(saleId).toArray()
+    const items:SaleReturnItem[]=[]
+    let totalRefundMinor=0
+    for(const line of lines){
+      if(!Number.isSafeInteger(line.quantity)||line.quantity<1) throw new Error('Return quantities must be whole numbers greater than zero.')
+      const source=sold.find(x=>x.id===line.saleItemId)
+      if(!source||source.tenantId!==business.id) throw new Error('A selected sale item is invalid.')
+      const returned=previous.filter(x=>x.saleItemId===source.id).reduce((n,x)=>n+x.quantity,0)
+      if(returned+line.quantity>source.quantity) throw new Error('Return quantity exceeds the remaining sold quantity.')
+      const lineTotalMinor=source.unitPriceMinor*line.quantity
+      if(!Number.isSafeInteger(lineTotalMinor)) throw new Error('Refund amount is too large.')
+      totalRefundMinor+=lineTotalMinor
+      items.push({id:id(),tenantId:business.id,returnId,saleId,saleItemId:source.id,productId:source.productId,productNameSnapshot:source.productNameSnapshot,skuSnapshot:source.skuSnapshot,quantity:line.quantity,unitPriceMinor:source.unitPriceMinor,lineTotalMinor,restock:line.restock})
+    }
+    if(!Number.isSafeInteger(totalRefundMinor)||totalRefundMinor<=0) throw new Error('Refund total must be greater than zero.')
+    const shift=await db.cashierShifts.where('tenantId').equals(business.id).filter(s=>s.status==='open').first()
+    if(!shift) throw new Error('Open a cashier shift before issuing a cash refund.')
+    const record:SaleReturn={id:returnId,tenantId:business.id,saleId,receiptNumberSnapshot:sale.receiptNumber,idempotencyKey,refundMethod:'cash',totalRefundMinor,reason:note,createdAt}
+    await db.saleReturns.add(record); await db.saleReturnItems.bulkAdd(items)
+    for(const item of items) if(item.restock){
+      const product=await db.products.get(item.productId)
+      if(product&&product.tenantId===business.id){
+        await db.products.update(product.id,{stockQuantity:product.stockQuantity+item.quantity,updatedAt:createdAt})
+        await db.stockMovements.add({id:id(),tenantId:business.id,productId:product.id,quantityDelta:item.quantity,reason:'return',referenceId:returnId,note,createdAt})
+      }
+    }
+    await db.cashMovements.add({id:id(),tenantId:business.id,shiftId:shift.id,type:'refund',amountMinor:totalRefundMinor,reason:note,referenceId:returnId,createdAt})
+    await db.outbox.add({id:id(),tenantId:business.id,operationType:'sale.returned',idempotencyKey,payload:{record,items},status:'pending',createdAt,attempts:0})
+    const allReturned=sold.every(source=>previous.filter(x=>x.saleItemId===source.id).reduce((n,x)=>n+x.quantity,0)+items.filter(x=>x.saleItemId===source.id).reduce((n,x)=>n+x.quantity,0)>=source.quantity)
+    if(allReturned) await db.sales.update(sale.id,{paymentStatus:'refunded'})
+    result={record,items}
+  })
+  return result!
+}
+export async function listSaleReturns(tenantId:string) { return db.saleReturns.where('tenantId').equals(tenantId).reverse().sortBy('createdAt') }
+export async function listSaleReturnItems(tenantId:string) { return db.saleReturnItems.where('tenantId').equals(tenantId).toArray() }

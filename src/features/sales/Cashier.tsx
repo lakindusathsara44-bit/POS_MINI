@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Barcode, CheckCircle2, Minus, Plus, Printer, Search, ShoppingCart, Trash2, X } from 'lucide-react'
 import type { Business, Product } from '../../data/database'
-import { amountToMinor, completeCashSale, currencyDigits, formatMoney, listProducts, type CompletedSale } from '../../data/repositories'
+import { amountToMinor, completeCashSale, currencyDigits, formatMoney, getOpenShift, listProducts, type CompletedSale } from '../../data/repositories'
 
 type CartLine = { product: Product; quantity: number }
 type Copy = {
@@ -43,6 +43,7 @@ const copy: Record<'si' | 'en' | 'ta', Copy> = {
 export default function Cashier({ business, language, onSaleComplete }: { business: Business; language: 'si' | 'en' | 'ta'; onSaleComplete: () => void }) {
   const t = copy[language]
   const [products, setProducts] = useState<Product[]>([])
+  const [shiftOpen, setShiftOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [cart, setCart] = useState<CartLine[]>([])
   const [cash, setCash] = useState('')
@@ -52,7 +53,7 @@ export default function Cashier({ business, language, onSaleComplete }: { busine
   const digits = currencyDigits(business.currencyCode)
 
   async function refreshProducts() { setProducts((await listProducts(business.id)).filter(p => p.isActive)) }
-  useEffect(() => { void refreshProducts() }, [business.id])
+  useEffect(() => { void refreshProducts(); void getOpenShift(business.id).then(s => setShiftOpen(Boolean(s))) }, [business.id])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -95,6 +96,7 @@ export default function Cashier({ business, language, onSaleComplete }: { busine
   async function checkout(e: FormEvent) {
     e.preventDefault()
     setError('')
+    if (!shiftOpen) { setError('Open a cashier shift in Cash & shifts before taking payment.'); return }
     if (!cart.length) { setError('Add at least one product to the cart.'); return }
     if (cashMinor < total) { setError(t.insufficient); return }
     setSaving(true)
@@ -122,6 +124,7 @@ export default function Cashier({ business, language, onSaleComplete }: { busine
 
   return <section className="cashier-page">
     <div className="module-heading"><div><small>{t.eyebrow}</small><h1>{t.title}</h1><p>{t.subtitle}</p></div></div>
+    {!shiftOpen && <p className="form-error" role="alert">Open a cashier shift in Cash & shifts before completing a sale.</p>}
     <div className="cashier-layout">
       <section className="cashier-products">
         <div className="cashier-section-head"><b>{t.available}</b><span>{filtered.length}</span></div>
