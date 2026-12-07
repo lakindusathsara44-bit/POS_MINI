@@ -6,6 +6,7 @@ import BusinessSetup from './features/business/BusinessSetup'
 import ProductManager from './features/products/ProductManager'
 import SalesCenter from './features/sales/SalesCenter'
 import BusinessReports from './features/reports/BusinessReports'
+import InventoryCenter from './features/inventory/InventoryCenter'
 
 type Page = 'overview' | 'sales' | 'products' | 'inventory' | 'reports' | 'customers' | 'settings'
 type Language = 'si' | 'en' | 'ta'
@@ -77,6 +78,7 @@ export default function App() {
           : page === 'products' ? <ProductManager business={business} onChanged={() => void refresh()}/>
           : page === 'sales' ? <SalesCenter business={business} language={lang} onSaleComplete={() => void refresh()}/>
           : page === 'reports' ? <BusinessReports business={business} language={lang}/>
+          : page === 'inventory' ? <InventoryCenter business={business} language={lang} onChanged={() => void refresh()}/>
           : page === 'settings' ? <><div className="heading"><div><small>WORKSPACE</small><h1>{t.settings}</h1><p>Manage your business details, currency and local preferences.</p></div></div><BusinessSetup business={business} onSaved={businessSaved}/></>
           : page === 'overview' ? <>
             <div className="heading"><div><small>POS MINI</small><h1>{t.welcome}</h1><p>{t.subtitle}</p></div><span className="today"><Activity size={15}/>{t.today}</span></div>
@@ -85,7 +87,7 @@ export default function App() {
             <div className="lower"><section className="panel"><div className="panel-head"><div><b>{t.recent}</b><small>Your latest business updates</small></div><button onClick={() => setPage('reports')}>View reports →</button></div><div className="empty"><span><ClipboardList size={24}/></span><b>{t.empty}</b><p>{t.hint}</p><button className="outline" onClick={() => setPage('products')}><Package size={15}/>{t.addProduct}</button></div></section>
               <section className="panel"><div className="panel-head"><div><b>{t.quickActions}</b><small>Jump straight into your work</small></div></div>{[{ id: 'sales' as Page, icon: ShoppingCart, label: t.newSale, desc: 'Create a customer bill' }, { id: 'products' as Page, icon: Package, label: t.addProduct, desc: 'Build your product catalogue' }, { id: 'inventory' as Page, icon: Boxes, label: 'Manage inventory', desc: 'Keep stock up to date' }, { id: 'reports' as Page, icon: BarChart3, label: 'View reports', desc: 'Understand your business' }].map(({ id, icon: Icon, label, desc }) => <button className="action" key={id} onClick={() => setPage(id)}><Icon size={18}/><span><b>{label}</b><small>{desc}</small></span><i>→</i></button>)}</section>
             </div><div className="storage"><i className={ready ? 'good' : ''}/>{ready ? 'This device is ready for offline data' : 'Preparing local database...'} · Offline-ready workspace</div>
-          </> : <section className="module"><small>POS MINI</small><h1>{title}</h1><p>{page === 'inventory' ? 'Stock movements are recorded automatically when sales are completed. Purchase and adjustment tools are planned for a later module.' : 'Customer records will be added in a later module.'}</p><div className="module-status"><i/>This module is not available yet.</div><button className="outline" onClick={() => setPage('overview')}>Back to overview</button></section>}
+          </> : <section className="module"><small>POS MINI</small><h1>{title}</h1><p>{'Customer records will be added in a later module.'}</p><div className="module-status"><i/>This module is not available yet.</div><button className="outline" onClick={() => setPage('overview')}>Back to overview</button></section>}
       </div>
     </main>
   </div>

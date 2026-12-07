@@ -1,4 +1,4 @@
-import { db, type Business, type Product, type Sale, type SaleItem, type StockMovement, type OutboxOperation } from './database'
+import { db, type Business, type Product, type Sale, type SaleItem, type StockMovement, type OutboxOperation, type Supplier, type Purchase, type PurchaseItem } from './database'
 
 const now = () => new Date().toISOString()
 const id = () => crypto.randomUUID()
@@ -177,4 +177,121 @@ export async function listSales(tenantId: string) {
 export async function listSaleItems(tenantId: string, saleId?: string) {
   const items = await db.saleItems.where('tenantId').equals(tenantId).toArray()
   return saleId ? items.filter(item => item.saleId === saleId) : items
+}
+
+
+export interface PurchaseLineInput { productId: string; quantity: number; unitCostMinor: number }
+
+export async function listSuppliers(tenantId: string) {
+  return db.suppliers.where('tenantId').equals(tenantId).sortBy('name')
+}
+
+export async function saveSupplier(tenantId: string, input: Pick<Supplier, 'name' | 'contactName' | 'phone' | 'email' | 'address'>, existingId?: string) {
+  const name = input.name.trim()
+  if (!name) throw new Error('Supplier name is required.')
+  if (input.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) throw new Error('Enter a valid supplier email address.')
+  const existing = existingId ? await db.suppliers.get(existingId) : undefined
+  if (existingId && (!existing || existing.tenantId !== tenantId)) throw new Error('Supplier not found in this business.')
+  const supplier: Supplier = {
+    id: existingId ?? id(), tenantId, name, contactName: input.contactName?.trim() || undefined,
+    phone: input.phone?.trim() || undefined, email: input.email?.trim() || undefined,
+    address: input.address?.trim() || undefined, createdAt: existing?.createdAt ?? now(), updatedAt: now(),
+  }
+  await db.suppliers.put(supplier)
+  return supplier
+}
+
+export async function deleteSupplier(tenantId: string, supplierId: string) {
+  const supplier = await db.suppliers.get(supplierId)
+  if (!supplier || supplier.tenantId !== tenantId) throw new Error('Supplier not found in this business.')
+  const used = await db.purchases.where('supplierId').equals(supplierId).count()
+  if (used) throw new Error('This supplier has purchase history and cannot be deleted.')
+  await db.suppliers.delete(supplierId)
+}
+
+export async function listPurchases(tenantId: string) {
+  return db.purchases.where('tenantId').equals(tenantId).reverse().sortBy('createdAt')
+}
+
+export async function listPurchaseItems(tenantId: string) {
+  return db.purchaseItems.where('tenantId').equals(tenantId).toArray()
+}
+
+export async function listStockMovements(tenantId: string) {
+  return db.stockMovements.where('tenantId').equals(tenantId).reverse().sortBy('createdAt')
+}
+
+export async function createPurchase(business: Business, supplierId: string, lines: PurchaseLineInput[], referenceInput: string, idempotencyKey: string) {
+  if (!lines.length) throw new Error('Add at least one product to this purchase.')
+  if (!idempotencyKey) throw new Error('Purchase reference is missing. Please try again.')
+  const createdAt = now()
+  const purchaseId = id()
+  const referenceNumber = referenceInput.trim() || `PUR-${createdAt.slice(0,10).replaceAll('-','')}-${purchaseId.slice(0,8).toUpperCase()}`
+  let result: { purchase: Purchase; items: PurchaseItem[] } | undefined
+  await db.transaction('rw', [db.suppliers, db.purchases, db.purchaseItems, db.products, db.stockMovements, db.outbox], async () => {
+    const supplier = await db.suppliers.get(supplierId)
+    if (!supplier || supplier.tenantId !== business.id) throw new Error('Select a valid supplier.')
+    const duplicateKey = await db.purchases.where('[tenantId+idempotencyKey]').equals([business.id, idempotencyKey]).first()
+    if (duplicateKey) throw new Error('This purchase has already been recorded.')
+    const duplicateRef = await db.purchases.where('[tenantId+referenceNumber]').equals([business.id, referenceNumber]).first()
+    if (duplicateRef) throw new Error('That invoice/reference number is already used.')
+    const quantities = new Map<string, number>()
+    for (const line of lines) {
+      if (!Number.isSafeInteger(line.quantity) || line.quantity < 1) throw new Error('Purchase quantities must be whole numbers greater than zero.')
+      if (!Number.isSafeInteger(line.unitCostMinor) || line.unitCostMinor < 0) throw new Error('Enter a valid non-negative unit cost.')
+      quantities.set(line.productId, (quantities.get(line.productId) ?? 0) + line.quantity)
+    }
+    const items: PurchaseItem[] = []
+    let totalCostMinor = 0
+    for (const [productId, quantity] of quantities) {
+      const sourceLine = lines.find(line => line.productId === productId)!
+      const product = await db.products.get(productId)
+      if (!product || product.tenantId !== business.id || !product.isActive) throw new Error('A selected product is unavailable in this business.')
+      const unitCostMinor = sourceLine.unitCostMinor
+      const lineTotalMinor = unitCostMinor * quantity
+      if (!Number.isSafeInteger(lineTotalMinor)) throw new Error('Purchase line amount is too large.')
+      totalCostMinor += lineTotalMinor
+      if (!Number.isSafeInteger(totalCostMinor)) throw new Error('Purchase total is too large.')
+      items.push({ id: id(), tenantId: business.id, purchaseId, productId, productNameSnapshot: product.name, skuSnapshot: product.sku, quantity, unitCostMinor, lineTotalMinor })
+    }
+    const purchase: Purchase = { id: purchaseId, tenantId: business.id, supplierId, supplierNameSnapshot: supplier.name, referenceNumber, idempotencyKey, totalCostMinor, createdAt }
+    await db.purchases.add(purchase)
+    await db.purchaseItems.bulkAdd(items)
+    for (const item of items) {
+      const product = await db.products.get(item.productId)
+      if (!product || product.tenantId !== business.id) throw new Error('A product changed during purchase recording.')
+      const nextStock = product.stockQuantity + item.quantity
+      if (!Number.isSafeInteger(nextStock)) throw new Error('Resulting stock quantity is too large.')
+      const weightedCostNumerator = product.stockQuantity * product.costMinor + item.quantity * item.unitCostMinor
+      const nextCost = nextStock > 0 ? Math.round(weightedCostNumerator / nextStock) : item.unitCostMinor
+      if (!Number.isSafeInteger(weightedCostNumerator) || !Number.isSafeInteger(nextCost)) throw new Error('Weighted average cost is too large.')
+      await db.products.update(product.id, { stockQuantity: nextStock, costMinor: nextCost, updatedAt: createdAt })
+      await db.stockMovements.add({ id: id(), tenantId: business.id, productId: product.id, quantityDelta: item.quantity, reason: 'purchase', referenceId: purchaseId, note: referenceNumber, createdAt })
+    }
+    await db.outbox.add({ id: id(), tenantId: business.id, operationType: 'purchase.created', idempotencyKey, payload: { purchase, items }, status: 'pending', createdAt, attempts: 0 })
+    result = { purchase, items }
+  })
+  if (!result) throw new Error('Purchase could not be completed.')
+  return result
+}
+
+export async function adjustStock(business: Business, productId: string, quantityDelta: number, note: string, idempotencyKey: string) {
+  const cleanNote = note.trim()
+  if (!Number.isSafeInteger(quantityDelta) || quantityDelta === 0) throw new Error('Enter a non-zero whole-number stock change.')
+  if (!cleanNote) throw new Error('A reason is required for every stock adjustment.')
+  if (!idempotencyKey) throw new Error('Adjustment reference is missing. Please try again.')
+  const createdAt = now()
+  const movementId = id()
+  await db.transaction('rw', db.products, db.stockMovements, db.outbox, async () => {
+    const duplicate = await db.outbox.where('idempotencyKey').equals(idempotencyKey).first()
+    if (duplicate) throw new Error('This stock adjustment has already been recorded.')
+    const product = await db.products.get(productId)
+    if (!product || product.tenantId !== business.id) throw new Error('Product not found in this business.')
+    const nextStock = product.stockQuantity + quantityDelta
+    if (!Number.isSafeInteger(nextStock) || nextStock < 0) throw new Error('Stock cannot become negative.')
+    const movement: StockMovement = { id: movementId, tenantId: business.id, productId, quantityDelta, reason: 'adjustment', referenceId: movementId, note: cleanNote, createdAt }
+    await db.products.update(productId, { stockQuantity: nextStock, updatedAt: createdAt })
+    await db.stockMovements.add(movement)
+    await db.outbox.add({ id: id(), tenantId: business.id, operationType: 'stock.adjusted', idempotencyKey, payload: movement, status: 'pending', createdAt, attempts: 0 })
+  })
 }
