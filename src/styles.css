@@ -179,3 +179,169 @@ main>header{height:67px;position:sticky;top:0;z-index:20;background:#ffffffed;ba
 .returns-reason{margin:12px 0}
 .returns-reason textarea{min-height:80px;resize:vertical}
 @media(max-width:720px){.returns-receipt-summary{grid-template-columns:1fr 1fr}.returns-item{grid-template-columns:1fr 1fr}.returns-item-name{grid-column:1/-1}.returns-restock{grid-column:1/-1}}
+
+
+/* Device preferences: light is the default; dark is an explicit user choice. */
+.preferences-panel{margin-bottom:15px}
+.preferences-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:760px}
+.preferences-grid label{display:grid;gap:7px;color:#59677b;font-size:11px;font-weight:650}
+.preferences-grid select{width:100%;min-height:40px;padding:8px 11px;border:1px solid #dfe6ef;border-radius:8px;background:#fff;color:#344054;font:inherit}
+.preferences-note{margin:12px 0 0;color:#8b97a7;font-size:10px}
+@media(max-width:520px){.preferences-grid{grid-template-columns:1fr}}
+
+/* Dark theme — applied to the entire POS workspace, including forms and tables. */
+:root[data-theme="dark"]{color-scheme:dark;background:#10151d;color:#e4eaf2;--ink:#e4eaf2;--muted:#9aa8ba;--line:#2b3544;--surface:#171f2b;--canvas:#10151d}
+:root[data-theme="dark"] body{background:#10151d;color:#e4eaf2}
+.shell[data-theme="dark"],.shell[data-theme="dark"] main{background:#10151d;color:#e4eaf2}
+.shell[data-theme="dark"] .sidebar,
+.shell[data-theme="dark"] main>header,
+.shell[data-theme="dark"] .panel,
+.shell[data-theme="dark"] .module,
+.shell[data-theme="dark"] .setup-module,
+.shell[data-theme="dark"] .stats article,
+.shell[data-theme="dark"] .cashier-products,
+.shell[data-theme="dark"] .cashier-cart,
+.shell[data-theme="dark"] .product-table-wrap,
+.shell[data-theme="dark"] .product-form-card,
+.shell[data-theme="dark"] .inventory-dialog,
+.shell[data-theme="dark"] .receipt-dialog,
+.shell[data-theme="dark"] .report-no-data{background:#171f2b!important;border-color:#2b3544!important;color:#e4eaf2}
+.shell[data-theme="dark"] .sidebar{border-right-color:#2b3544}
+.shell[data-theme="dark"] .brand b,
+.shell[data-theme="dark"] .business b,
+.shell[data-theme="dark"] .head-left b,
+.shell[data-theme="dark"] .heading h1,
+.shell[data-theme="dark"] .module-heading h1,
+.shell[data-theme="dark"] .module>h1,
+.shell[data-theme="dark"] .stats article>b,
+.shell[data-theme="dark"] .panel-head b,
+.shell[data-theme="dark"] .empty>b,
+.shell[data-theme="dark"] .form-title h2,
+.shell[data-theme="dark"] .product-table td b,
+.shell[data-theme="dark"] .cashier-product>b,
+.shell[data-theme="dark"] .cashier-section-head>b,
+.shell[data-theme="dark"] .cart-line-info>b,
+.shell[data-theme="dark"] .report-stats article>b,
+.shell[data-theme="dark"] .cash-shift-panel h3,
+.shell[data-theme="dark"] .cash-history h2,
+.shell[data-theme="dark"] .cash-open-form h2,
+.shell[data-theme="dark"] .returns-refund-total b{color:#e4eaf2}
+.shell[data-theme="dark"] .nav{color:#a6b2c2}
+.shell[data-theme="dark"] .nav:hover,
+.shell[data-theme="dark"] .action:hover{background:#202b3a;color:#dce8f8}
+.shell[data-theme="dark"] .nav.active,
+.shell[data-theme="dark"] .sales-tabs button.active,
+.shell[data-theme="dark"] .cash-switch button.active{background:#243954;color:#a9cbff;border-color:#344d6c}
+.shell[data-theme="dark"] .business,
+.shell[data-theme="dark"] .search,
+.shell[data-theme="dark"] .product-search,
+.shell[data-theme="dark"] .cashier-search,
+.shell[data-theme="dark"] .today,
+.shell[data-theme="dark"] .period-switch,
+.shell[data-theme="dark"] .cash-shift-balance,
+.shell[data-theme="dark"] .returns-receipt-summary,
+.shell[data-theme="dark"] .module-status{background:#202a38;border-color:#344052;color:#b5c1d0}
+.shell[data-theme="dark"] .business small,
+.shell[data-theme="dark"] .brand small,
+.shell[data-theme="dark"] .local-state b,
+.shell[data-theme="dark"] .owner,
+.shell[data-theme="dark"] .head-left,
+.shell[data-theme="dark"] .heading p,
+.shell[data-theme="dark"] .module-heading p,
+.shell[data-theme="dark"] .module>p,
+.shell[data-theme="dark"] .panel-head small,
+.shell[data-theme="dark"] .stats article>small,
+.shell[data-theme="dark"] .stats article>em,
+.shell[data-theme="dark"] .empty,
+.shell[data-theme="dark"] .empty p,
+.shell[data-theme="dark"] .form-title p,
+.shell[data-theme="dark"] .data-form label,
+.shell[data-theme="dark"] .product-table td,
+.shell[data-theme="dark"] .cashier-product>small,
+.shell[data-theme="dark"] .cashier-product>em,
+.shell[data-theme="dark"] .cart-empty,
+.shell[data-theme="dark"] .cart-summary,
+.shell[data-theme="dark"] .report-stats article>small,
+.shell[data-theme="dark"] .report-stats article>em,
+.shell[data-theme="dark"] .cash-shift-panel label,
+.shell[data-theme="dark"] .cash-open-form label,
+.shell[data-theme="dark"] .returns-sale-select,
+.shell[data-theme="dark"] .returns-reason,
+.shell[data-theme="dark"] .returns-receipt-summary small,
+.shell[data-theme="dark"] .returns-item small{color:#9eacbd}
+.shell[data-theme="dark"] .search input,
+.shell[data-theme="dark"] .language select,
+.shell[data-theme="dark"] .product-search input,
+.shell[data-theme="dark"] .cashier-search input,
+.shell[data-theme="dark"] .preferences-grid select{background:#202a38;color:#e4eaf2}
+.shell[data-theme="dark"] .icon,
+.shell[data-theme="dark"] .outline,
+.shell[data-theme="dark"] .product-actions button,
+.shell[data-theme="dark"] .quantity-control button,
+.shell[data-theme="dark"] .cash-switch button,
+.shell[data-theme="dark"] .view-sale{background:#202a38;border-color:#354254;color:#c3cfdd}
+.shell[data-theme="dark"] .action,
+.shell[data-theme="dark"] .product-table th,
+.shell[data-theme="dark"] .sales-table th,
+.shell[data-theme="dark"] .product-table td,
+.shell[data-theme="dark"] .sales-table td,
+.shell[data-theme="dark"] .top-product,
+.shell[data-theme="dark"] .cash-history-row,
+.shell[data-theme="dark"] .cart-line,
+.shell[data-theme="dark"] .returns-items,
+.shell[data-theme="dark"] .returns-item{border-color:#2b3544}
+.shell[data-theme="dark"] .action{background:transparent;color:#aeb9c8}
+.shell[data-theme="dark"] .action>span b,
+.shell[data-theme="dark"] .product-table td,
+.shell[data-theme="dark"] .sales-table td,
+.shell[data-theme="dark"] .cash-history-row,
+.shell[data-theme="dark"] .top-product b{color:#c5d0de}
+.shell[data-theme="dark"] .product-table th,
+.shell[data-theme="dark"] .sales-table th{background:#202a38;color:#a6b3c3}
+.shell[data-theme="dark"] .data-form input,
+.shell[data-theme="dark"] .data-form select,
+.shell[data-theme="dark"] .data-form textarea,
+.shell[data-theme="dark"] .cash-open-form input,
+.shell[data-theme="dark"] .cash-shift-panel input,
+.shell[data-theme="dark"] .cash-payment>input,
+.shell[data-theme="dark"] .date-filter input,
+.shell[data-theme="dark"] .report-date-range input,
+.shell[data-theme="dark"] .returns-sale-select select,
+.shell[data-theme="dark"] .returns-reason textarea,
+.shell[data-theme="dark"] .returns-item input[type=number],
+.shell[data-theme="dark"] .preferences-grid select{background:#202a38;border-color:#3a4759;color:#e4eaf2}
+.shell[data-theme="dark"] .product-form-card .panel-head{background:#171f2b}
+.shell[data-theme="dark"] .period-switch button{color:#aeb9c8}
+.shell[data-theme="dark"] .period-switch button.active{background:#34465e;color:#fff}
+.shell[data-theme="dark"] .daily-bar-track{background:linear-gradient(to top,#273241 1px,transparent 1px);background-size:100% 25%}
+.shell[data-theme="dark"] .empty>span,
+.shell[data-theme="dark"] .top-product>span{background:#263447;color:#b6c9e3}
+.shell[data-theme="dark"] .language{color:#aeb9c8}
+.shell[data-theme="dark"] .preferences-grid label{color:#c2ccda}
+.shell[data-theme="dark"] .preferences-note{color:#94a3b5}
+.shell[data-theme="dark"] .cashier-product{background:#1b2634;border-color:#344052}
+.shell[data-theme="dark"] .cashier-product:hover:not(:disabled){background:#24364d;border-color:#55749b}
+.shell[data-theme="dark"] .cashier-product>strong,
+.shell[data-theme="dark"] .line-total,
+.shell[data-theme="dark"] .cart-summary .amount-due>b{color:#b9d3f5}
+.shell[data-theme="dark"] .cashier-product-icon{background:#293c56;color:#a8c8f4}
+.shell[data-theme="dark"] .returns-refund-total{border-color:#344052}
+.shell[data-theme="dark"] .returns-refund-total span{color:#b5c1d0}
+.shell[data-theme="dark"] .receipt-dialog{background:#171f2b}
+.shell[data-theme="dark"] .receipt-dialog-head{color:#e4eaf2}
+@media(prefers-reduced-motion:reduce){.shell[data-theme="dark"] *{transition:none!important}}
+
+.recent-activity-list{display:flex;flex-direction:column}
+.recent-activity-item{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #eff2f6}
+.recent-activity-item:last-child{border-bottom:0}
+.activity-icon{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;background:#edf3ff;color:#4776c4}
+.activity-icon.refund{background:#fff4e7;color:#c58b40}
+.recent-activity-item>div{min-width:0;display:flex;flex-direction:column;gap:3px}
+.recent-activity-item>div>b{font-size:10px;color:#46566c}
+.recent-activity-item>div>small{font-size:9px;color:#98a3b1;overflow-wrap:anywhere}
+.recent-activity-item>strong{font-size:10px;color:#3f5f89;white-space:nowrap}
+.shell[data-theme="dark"] .recent-activity-item{border-color:#2b3544}
+.shell[data-theme="dark"] .recent-activity-item>div>b{color:#d5deea}
+.shell[data-theme="dark"] .recent-activity-item>strong{color:#b9d3f5}
+.shell[data-theme="dark"] .activity-icon{background:#293c56;color:#a8c8f4}
+.shell[data-theme="dark"] .activity-icon.refund{background:#493b2a;color:#f2c27d}
