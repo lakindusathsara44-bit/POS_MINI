@@ -10,13 +10,16 @@ An offline-first, multilingual point-of-sale application for businesses in Sri L
 - SKU and barcode duplicate checks within the active business.
 - Integer minor-unit money storage for currency-safe price and cost values.
 - Local IndexedDB storage through Dexie, with schema versioning.
-- Opening stock, supplier purchases, manual stock adjustments and completed-sale stock movements are recorded.\n- Supplier directory with business-scoped records and protected deletion when purchase history exists.\n- Purchase receiving updates stock, weighted-average cost, immutable purchase snapshots, stock ledger and sync outbox atomically.\n- Stock movement history and low-stock inventory view.
+- Opening stock, supplier purchases, manual stock adjustments and completed-sale stock movements are recorded.
+- Supplier directory with business-scoped records and protected deletion when purchase history exists.
+- Purchase receiving updates stock, weighted-average cost, immutable purchase snapshots, stock ledger and sync outbox atomically.
+- Stock movement history and low-stock inventory view.
 - Cashier: product search, SKU/barcode scanner input, cart quantities and stock limits.
 - Cash checkout with change calculation and a print-friendly receipt.
 - Sale, sale items, stock deductions, stock ledger entries and sync outbox are written in one IndexedDB transaction.
 - Sale records retain business, product and price snapshots for historical receipts.
 - Unique receipt/idempotency indexes prevent duplicate local sale records.
-- PWA manifest, offline asset caching, SEO metadata and GitHub Actions checks.
+- Vite-generated PWA manifest scoped to the GitHub Pages project path, offline asset caching, SEO metadata and GitHub Actions checks.
 
 ## Run locally
 ```bash
@@ -38,7 +41,9 @@ npm run build
 3. Enter the cash received. The checkout is enabled only when the cash covers the amount due.
 4. Complete the sale and print the receipt from the receipt dialog.
 
-Purchases are recorded against a supplier and optional supplier invoice/reference number. Purchase receiving increases stock and recalculates weighted-average unit cost; manual stock adjustments require a reason and cannot reduce stock below zero. Purchase and adjustment records remain local to this browser/device until a hosted sync service is implemented.\n\nThe first cashier release supports cash payments only. It does not connect to card terminals, bank/payment gateways, fiscal devices or cash drawers. Discounts, tax calculation, weighted quantities and customer credit are not included in this stage. Cashier shifts and cash reconciliation are available locally. Refund records and stock disposition are implemented in the data layer; a complete returns/refunds user workflow is still pending. No tax rate or tax-compliance claim is assumed. Browser printing opens the system print dialog; silent printing is not promised.
+Purchases are recorded against a supplier and optional supplier invoice/reference number. Purchase receiving increases stock and recalculates weighted-average unit cost; manual stock adjustments require a reason and cannot reduce stock below zero. Purchase and adjustment records remain local to this browser/device until a hosted sync service is implemented.
+
+The first cashier release supports cash payments only. It does not connect to card terminals, bank/payment gateways, fiscal devices or cash drawers. Discounts, tax calculation, weighted quantities and customer credit are not included in this stage. Cashier shifts and cash reconciliation are available locally. Refund records, partial/full refund status, stock disposition and net-refund reporting are implemented in the data layer and reports; a guided returns/refunds user workflow is still pending. No tax rate or tax-compliance claim is assumed. Browser printing opens the system print dialog; silent printing is not promised.
 
 The initial local branch identifier is a device-local default. Multi-branch selection and cross-device branch synchronization are not implemented.
 
@@ -50,7 +55,9 @@ A future hosted PostgreSQL database and authenticated sync API are still require
 ## Financial and inventory rules
 - Money is stored as integer minor units, not binary floating-point currency amounts.
 - Checkout validates active products, whole-number quantities, available stock and sufficient cash.
-- Sale, sale lines, product stock deductions, stock movements and outbox event commit atomically in IndexedDB.\n- Purchase, purchase lines, stock additions, weighted-average cost updates, stock movements and outbox event commit atomically in IndexedDB.\n- Manual stock adjustments require a reason, use signed whole-number deltas and reject negative resulting stock.
+- Sale, sale lines, product stock deductions, stock movements and outbox event commit atomically in IndexedDB.
+- Purchase, purchase lines, stock additions, weighted-average cost updates, stock movements and outbox event commit atomically in IndexedDB.
+- Manual stock adjustments require a reason, use signed whole-number deltas and reject negative resulting stock.
 - Receipt records retain immutable product name, SKU and unit-price snapshots.
 - Receipt numbers and sale idempotency keys have tenant-scoped unique indexes.
 - Product SKU and barcode uniqueness is checked within the active local business.
