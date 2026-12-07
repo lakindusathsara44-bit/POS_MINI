@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Activity, BarChart3, Bell, Boxes, Building2, ChevronDown, CloudOff, Globe2, LayoutDashboard, Menu, Package, Search, Settings, ShoppingCart, Users, Wifi, X, ClipboardList, CircleDollarSign, ShoppingBag } from 'lucide-react'
 import { db, type Business } from './data/database'
-import { formatMoney, getActiveBusiness } from './data/repositories'
+import { formatMoney, getActiveBusiness, listSaleReturns } from './data/repositories'
 import BusinessSetup from './features/business/BusinessSetup'
 import ProductManager from './features/products/ProductManager'
 import SalesCenter from './features/sales/SalesCenter'
@@ -26,6 +26,7 @@ export default function App() {
   const [lang, setLang] = useState<Language>('si')
   const [online, setOnline] = useState(navigator.onLine)
   const [ready, setReady] = useState(false)
+  const [dbError, setDbError] = useState('')
   const [menu, setMenu] = useState(false)
   const [business, setBusiness] = useState<Business>()
   const [productCount, setProductCount] = useState(0)
@@ -36,14 +37,16 @@ export default function App() {
 
   const refresh = useCallback(async (b = business) => {
     if (!b) return
-    const [products, sales] = await Promise.all([
+    const [products, sales, returns] = await Promise.all([
       db.products.where('tenantId').equals(b.id).toArray(),
       db.sales.where('tenantId').equals(b.id).toArray(),
+      listSaleReturns(b.id),
     ])
     setProductCount(products.length)
     setLowStock(products.filter(p => p.isActive && p.stockQuantity <= p.reorderLevel).length)
     setSaleCount(sales.length)
-    setSalesTotal(sales.filter(s => s.paymentStatus === 'paid').reduce((sum, s) => sum + s.totalMinor, 0))
+    const refunded = returns.reduce((sum, record) => sum + record.totalRefundMinor, 0)
+    setSalesTotal(Math.max(0, sales.filter(s => ['paid', 'partially_refunded', 'refunded'].includes(s.paymentStatus)).reduce((sum, s) => sum + s.totalMinor, 0) - refunded))
   }, [business])
 
   useEffect(() => {
@@ -54,7 +57,7 @@ export default function App() {
       const b = await getActiveBusiness()
       if (b) { setBusiness(b); await refresh(b) }
       setReady(true)
-    }).catch(e => console.error('IndexedDB open failed', e))
+    }).catch(e => { console.error('IndexedDB open failed', e); setDbError(e instanceof Error ? e.message : 'Local database could not be opened.') })
     return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update) }
   }, [])
 
@@ -75,7 +78,9 @@ export default function App() {
         <div className="head-right"><label className="search"><Search size={16}/><input placeholder={t.search} aria-label={t.search}/></label><span className={online ? 'online' : 'offline'}>{online ? <Wifi size={15}/> : <CloudOff size={15}/>}<span>{online ? t.online : t.offline}</span></span><label className="language"><Globe2 size={15}/><select value={lang} onChange={e => setLang(e.target.value as Language)} aria-label="Language"><option value="si">සිංහල</option><option value="en">English</option><option value="ta">தமிழ்</option></select></label><button className="icon" aria-label="Notifications"><Bell size={18}/></button></div>
       </header>
       <div className="content">
-        {!business ? <><div className="heading"><div><small>POS MINI</small><h1>Welcome to POS Mini</h1><p>Set up your business to start adding products.</p></div></div><BusinessSetup onSaved={businessSaved}/></>
+        {dbError ? <section className="module" role="alert"><small>LOCAL STORAGE ERROR</small><h1>POS Mini could not open its local database</h1><p>{dbError}</p><p>Your existing business data has not been replaced. Check browser storage permissions and available space, then reload this page.</p><button className="outline" onClick={() => window.location.reload()}>Reload application</button></section>
+          : !ready ? <section className="module" aria-live="polite"><h1>Opening your local workspace…</h1><p>Checking this device's POS database.</p></section>
+          : !business ? <><div className="heading"><div><small>POS MINI</small><h1>Welcome to POS Mini</h1><p>Set up your business to start adding products.</p></div></div><BusinessSetup onSaved={businessSaved}/></>
           : page === 'products' ? <ProductManager business={business} onChanged={() => void refresh()}/>
           : page === 'sales' ? <SalesCenter business={business} language={lang} onSaleComplete={() => void refresh()}/>
           : page === 'reports' ? <BusinessReports business={business} language={lang}/>
