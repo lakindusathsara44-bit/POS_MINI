@@ -46,11 +46,21 @@ jobs:
         with:
           enablement: true
 
+      # Each retry gets a distinct artifact name. GitHub retains artifacts
+      # from earlier attempts in the same workflow run; a fixed name makes
+      # deploy-pages fail when a rerun uploads a second github-pages artifact.
+      - name: Set deployment artifact name
+        id: artifact
+        run: echo "name=github-pages-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
+          name: ${{ steps.artifact.outputs.name }}
           path: dist
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ steps.artifact.outputs.name }}
