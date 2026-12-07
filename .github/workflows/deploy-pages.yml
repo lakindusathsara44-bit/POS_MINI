@@ -38,6 +38,9 @@ jobs:
       - name: Check TypeScript
         run: npm run typecheck
 
+      - name: Run automated tests
+        run: npm test
+
       - name: Build production site
         run: npm run build
 
