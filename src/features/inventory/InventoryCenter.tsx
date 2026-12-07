@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { ArrowDown, ArrowUp, Boxes, ClipboardList, Plus, Search, Truck, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Plus, Search, Truck, X } from 'lucide-react'
 import type { Business, Product, Purchase, PurchaseItem, StockMovement, Supplier } from '../../data/database'
 import { adjustStock, amountToMinor, createPurchase, currencyDigits, deleteSupplier, formatMoney, listProducts, listPurchaseItems, listPurchases, listStockMovements, listSuppliers, saveSupplier } from '../../data/repositories'
 import './InventoryCenter.css'
@@ -85,6 +85,7 @@ export default function InventoryCenter({ business, language, onChanged }: { bus
   async function submitPurchase(e: FormEvent) {
     e.preventDefault(); setBusy(true); setError('')
     try {
+      if (new Set(lines.map(line => line.productId)).size !== lines.length) throw new Error('Add each product only once per purchase. Adjust the quantity on its line instead.')
       const input = lines.map(line => ({ productId: line.productId, quantity: Number(line.quantity), unitCostMinor: amountToMinor(line.unitCost, business.currencyCode) }))
       await createPurchase(business, purchaseSupplier, input, reference, crypto.randomUUID())
       await refresh(); onChanged(); setShowPurchase(false); setLines([{ ...blankLine }]); setReference(''); setPurchaseSupplier(''); setNotice(t.purchaseSaved)
