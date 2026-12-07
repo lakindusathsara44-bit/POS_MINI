@@ -62,13 +62,12 @@ export async function saveProduct(tenantId: string, input: Pick<Product, 'name' 
 
     saved = {
       id: productId, tenantId, name, sku, barcode, category: input.category.trim(),
-      priceMinor: input.priceMinor, costMinor: input.costMinor, stockQuantity: input.stockQuantity,
+      priceMinor: input.priceMinor, costMinor: input.costMinor, stockQuantity: old?.stockQuantity ?? input.stockQuantity,
       reorderLevel: input.reorderLevel, isActive: input.isActive, createdAt: old?.createdAt ?? now(), updatedAt: now(),
     }
     await db.products.put(saved)
-    const delta = input.stockQuantity - (old?.stockQuantity ?? 0)
-    if (delta !== 0) {
-      const movement: StockMovement = { id: id(), tenantId, productId: saved.id, quantityDelta: delta, reason: old ? 'adjustment' : 'opening', referenceId: saved.id, createdAt: now() }
+    if (!old && input.stockQuantity !== 0) {
+      const movement: StockMovement = { id: id(), tenantId, productId: saved.id, quantityDelta: input.stockQuantity, reason: 'opening', referenceId: saved.id, createdAt: now() }
       await db.stockMovements.add(movement)
     }
   })
