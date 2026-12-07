@@ -46,11 +46,17 @@ jobs:
         with:
           enablement: true
 
+      # Give each attempt a distinct artifact name. GitHub keeps artifacts from
+      # earlier attempts of the same run, so reusing `github-pages` causes
+      # deploy-pages to find multiple matching artifacts after a rerun.
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
           path: dist
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
